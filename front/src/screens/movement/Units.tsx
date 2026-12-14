@@ -110,7 +110,8 @@ const emptyDraft = (buildingId = '', activity = ''): Draft => ({
 })
 
 /** Area × price per m², or null until both are known. */
-const derivedPrice = (d: Pick<Draft, 'area' | 'pricePerMeter'>) => (d.area && d.pricePerMeter ? Math.round(d.area * d.pricePerMeter) : null)
+const derivedPrice = (d: Pick<Draft, 'area' | 'pricePerMeter'>) =>
+  d.area && d.pricePerMeter ? Math.round(d.area * d.pricePerMeter * 100) / 100 : null
 const salePriceOf = (d: Draft) => (d.priceManual ? d.price : derivedPrice(d))
 
 /** 401/419 means the stored token is missing, revoked or expired. */
