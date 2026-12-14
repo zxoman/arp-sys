@@ -695,7 +695,7 @@ export default function Units() {
                 disabled={view || locked}
               />
             )}
-            <NumericInput label="المساحة" required suffix="م²" min={1} decimals={1} value={draft.area} error={errors.area} onChange={(v) => update({ area: v })} {...(current?.status === 'sold' ? { readOnly: true, disabled: true } : ro)} />
+            <NumericInput label="المساحة" required suffix="م²" min={1} decimals={2} value={draft.area} error={errors.area} onChange={(v) => update({ area: v })} {...(current?.status === 'sold' ? { readOnly: true, disabled: true } : ro)} />
             <NumericInput label="الغرف" min={0} max={20} stepper value={draft.rooms} onChange={(v) => update({ rooms: v })} {...ro} />
             <NumericInput label="الحمامات" min={0} max={10} stepper value={draft.bathrooms} onChange={(v) => update({ bathrooms: v })} {...ro} />
 
@@ -718,6 +718,7 @@ export default function Units() {
                   required={!draft.priceManual}
                   suffix="ج.م/م²"
                   min={0}
+                  decimals={2}
                   value={draft.pricePerMeter}
                   error={errors.pricePerMeter}
                   onChange={(v) => update({ pricePerMeter: v })}
@@ -728,6 +729,7 @@ export default function Units() {
                   required
                   suffix="ج.م"
                   min={0}
+                  decimals={2}
                   value={price}
                   error={errors.price}
                   hint={
