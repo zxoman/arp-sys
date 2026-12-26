@@ -150,7 +150,8 @@ must stay easy to change and be listed in `docs/DEFAULTS.md`.
   `security_deposit`, start/end dates (lease), down payment + remaining, deposit remaining, schedule
   `total_installments` / `paid_installments` (a row is collected when `remaining <= 0`), `installments_total`,
   `installments_paid`, `installments_remaining`, `contract_value` (sale price or whole schedule), `total_paid`,
-  `total_remaining`, `current_installment_remaining`, and `last_paid_installment` / `next_due_installment` as
+  `total_remaining`, `overdue` (what is still owed on rows past their due date; cancelled rows never count),
+  `current_installment_remaining`, and `last_paid_installment` / `next_due_installment` as
   `{sequence_number, due_date}` (new `Contract::lastPaidInstallment` / `firstOpenInstallment` `ofMany` relations,
   eager-loaded so the report stays query-per-relation). `meta.counts` is counted **before** the `type` filter.
   Read-only, needs `reports.sales`; see DEFAULTS "Installments summary report".

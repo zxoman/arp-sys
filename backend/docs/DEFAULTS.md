@@ -144,6 +144,8 @@ Rule: if a real business rule is missing from the BRIEF, ask — do not add it h
     remaining = `down_payment_remaining` + `installments_remaining`. Lease money: value = the whole schedule,
     paid = installments paid, remaining = `installments_remaining`; the `security_deposit` is a **separate upfront
     balance**, not part of the contract value (still not collectable — see the open question above).
+  - `overdue` is the sum of `remaining` of the contract's rows whose due date is before today (a cancelled contract's
+    schedule is closed, so its rows never count); it is recomputed on every read against the real today.
   - A schedule row counts as collected when its `remaining <= 0`; a partially paid row is not «مسدد». `next_due_installment`
     is the first row by `sequence_number` with something still owed, `last_paid_installment` the last fully collected row —
     both printed as `{sequence_number, due_date}` only.

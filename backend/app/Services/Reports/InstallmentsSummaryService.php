@@ -4,7 +4,9 @@ namespace App\Services\Reports;
 
 use App\Enums\ContractStatus;
 use App\Enums\ContractType;
+use App\Enums\InstallmentStatus;
 use App\Models\Contract;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -25,6 +27,8 @@ class InstallmentsSummaryService extends BaseReportService
         ?int $clientId = null,
         ?string $status = null,
     ): array {
+        $today = Carbon::today();
+
         // A draft has no schedule yet (it lives in draft_schedule), so it has nothing to summarise.
         $scope = Contract::query()
             ->whereIn('contracts.status', [ContractStatus::ACTIVE->value, ContractStatus::CANCELLED->value])
@@ -35,9 +39,9 @@ class InstallmentsSummaryService extends BaseReportService
         // The type chips are counted before the type filter, like the contracts and collection pages.
         $counts = (clone $scope)->toBase()
             ->selectRaw(
-                "COUNT(*) as all_count,
+                'COUNT(*) as all_count,
                 SUM(CASE WHEN contracts.type = ? THEN 1 ELSE 0 END) as sale_count,
-                SUM(CASE WHEN contracts.type = ? THEN 1 ELSE 0 END) as rent_count",
+                SUM(CASE WHEN contracts.type = ? THEN 1 ELSE 0 END) as rent_count',
                 [ContractType::SALE->value, ContractType::RENT->value]
             )
             ->first();
@@ -50,6 +54,13 @@ class InstallmentsSummaryService extends BaseReportService
             ->withSum('installments as installments_total', 'amount')
             ->withSum('installments as installments_paid', 'paid_amount')
             ->withSum('installments as installments_remaining', 'remaining')
+            // What is still owed on rows whose due date has passed (a cancelled contract's rows are
+            // excluded, so its closed schedule never reads as arrears).
+            ->withSum(['installments as overdue_total' => function (Builder $q) use ($today) {
+                $q->where('remaining', '>', 0)
+                    ->where('status', '!=', InstallmentStatus::CANCELLED->value)
+                    ->whereDate('due_date', '<', $today->toDateString());
+            }], 'remaining')
             ->orderBy('contracts.number')
             ->get();
 
@@ -134,6 +145,7 @@ class InstallmentsSummaryService extends BaseReportService
             'contract_value' => $contractValue,
             'total_paid' => $totalPaid,
             'total_remaining' => $totalRemaining,
+            'overdue' => $this->amount($contract->overdue_total),
             'current_installment_remaining' => $this->amount($contract->firstOpenInstallment?->remaining),
 
             'last_paid_installment' => $this->installmentRef($contract->lastPaidInstallment),

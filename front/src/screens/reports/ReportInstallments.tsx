@@ -118,6 +118,8 @@ type SummaryRow = {
   securityDeposit: number
   totalPaid: number
   totalRemaining: number
+  /** What is still owed on rows whose due date has passed. */
+  overdue: number
 }
 
 const seqDate = (i: InstallmentRef | null, type: ContractType) => (i ? `${paymentLabel(type, i.seq)} — ${fmtDate(i.dueDate)}` : '-')
@@ -130,7 +132,11 @@ function useSummaryRows(): SummaryRow[] {
   const look = useLookups()
   return useMemo<SummaryRow[]>(() => {
     const totals = new Map<string, number>()
-    for (const i of installments) totals.set(i.contractId, (totals.get(i.contractId) ?? 0) + i.amount)
+    const overdueBy = new Map<string, number>()
+    for (const i of installments) {
+      totals.set(i.contractId, (totals.get(i.contractId) ?? 0) + i.amount)
+      if (i.remaining > 0 && i.dueDate < TODAY_ISO) overdueBy.set(i.contractId, (overdueBy.get(i.contractId) ?? 0) + i.remaining)
+    }
     return contracts
       .filter((c) => c.status !== 'مسودة')
       .flatMap((c) => {
@@ -166,6 +172,7 @@ function useSummaryRows(): SummaryRow[] {
             securityDeposit: s.securityDeposit,
             totalPaid: s.totalPaid,
             totalRemaining: s.totalRemaining,
+            overdue: overdueBy.get(c.id) ?? 0,
           },
         ]
       })
@@ -205,6 +212,7 @@ const summaryRowFromApi = (r: ApiInstallmentsSummaryRow): SummaryRow => ({
   securityDeposit: r.security_deposit,
   totalPaid: r.total_paid,
   totalRemaining: r.total_remaining,
+  overdue: r.overdue,
 })
 
 const TC = 'kit-compact'
@@ -308,7 +316,6 @@ function SummaryView() {
       headerClassName: `${HC} kit-sticky`,
       className: `${TC} kit-sticky font-semibold text-fg`,
     })
-    const number = ctype(CODE_LABEL.contract, 'number', '6rem', { cell: (r) => <span className="font-semibold text-fg">{r.number}</span> })
     const unit = ctype('رقم الوحدة', 'unitNumber', '5.5rem')
     const paidCount = ctype('الأقساط المسددة', 'paidInstallmentsCount', '6.5rem', {
       align: 'end',
@@ -334,37 +341,42 @@ function SummaryView() {
     const dateCol = (header: string, key: 'startDate' | 'endDate'): Column<SummaryRow> =>
       ctype(header, key, '6.5rem', { align: 'end', value: (r) => r[key] ?? '', cell: (r) => (r[key] ? fmtDate(r[key]) : '-') })
     const curRemaining = money('متبقي القسط الشغال', 'currentInstallmentRemaining', '6.5rem', true)
-    const totalRemaining = money('إجمالي المتبقي', 'totalRemaining', '7rem', false, true)
+    const overdue = ctype('المتأخرات', 'overdue', '6.5rem', {
+      align: 'end',
+      value: (r) => r.overdue,
+      cell: (r) =>
+        r.overdue > 0 ? (
+          <span className="whitespace-nowrap font-semibold tabular-nums text-danger">{egp(r.overdue)}</span>
+        ) : (
+          <span className="text-fg-3">—</span>
+        ),
+    })
     return kind === 'بيع'
       ? [
           client('العميل'),
-          number,
-          serialColumn('contract', (r: SummaryRow) => r.number),
           unit,
           money('سعر الوحدة', 'unitPrice', '7rem'),
           money('المقدم', 'downPayment'),
           money('باقي المقدم', 'downPaymentRemaining', '6.5rem', true),
           money('إجمالي الأقساط', 'installmentsTotal', '7rem'),
           paidCount,
+          overdue,
           last,
           next,
           curRemaining,
-          totalRemaining,
         ]
       : [
           client('المستأجر'),
-          number,
-          serialColumn('contract', (r: SummaryRow) => r.number),
           unit,
           money('الإيجار الشهري', 'monthlyRent'),
           money('التأمين', 'securityDeposit'),
           dateCol('تاريخ البداية', 'startDate'),
           dateCol('تاريخ النهاية', 'endDate'),
           paidCount,
+          overdue,
           last,
           next,
           curRemaining,
-          totalRemaining,
         ]
   }, [kind])
 
@@ -418,8 +430,7 @@ function SummaryView() {
         rowKey={(r) => r.id}
         caption={`ملخص الأقساط والعقود — ${label}`}
         loading={loading}
-        searchPlaceholder="ابحث برقم العقد أو العميل أو الوحدة…"
-        initialSort={{ key: 'number', dir: 'asc' }}
+        searchPlaceholder="ابحث بالعميل أو رقم الوحدة…"
         emptyText="لا توجد عقود مطابقة."
       />
       <ReportActions title={`ملخص الأقساط والعقود — ${label}`} fileName={`ملخص-${label.replace(/\s+/g, '-')}`} columns={columns} rows={rows} shareText={`${rows.length} عقد · المحصل ${egp(k.collected)} · المتبقي ${egp(k.remaining)}`} />

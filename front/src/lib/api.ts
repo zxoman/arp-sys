@@ -1581,6 +1581,8 @@ export interface ApiInstallmentsSummaryRow {
   contract_value: number
   total_paid: number
   total_remaining: number
+  /** What is still owed on rows whose due date has passed (active contracts only). */
+  overdue: number
   current_installment_remaining: number
   last_paid_installment: ApiInstallmentRef | null
   next_due_installment: ApiInstallmentRef | null

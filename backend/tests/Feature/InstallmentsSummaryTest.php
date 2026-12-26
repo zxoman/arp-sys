@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Permission;
 use App\Models\Building;
 use App\Models\BuildingActivity;
 use App\Models\Client;
@@ -11,6 +12,7 @@ use App\Models\Role;
 use App\Models\RolePermission;
 use App\Models\Unit;
 use App\Models\User;
+use App\Support\Clock\FrozenClock;
 use Tests\TestCase;
 
 /**
@@ -31,7 +33,7 @@ class InstallmentsSummaryTest extends TestCase
         parent::setUp();
 
         $role = Role::create(['name' => 'admin', 'is_admin' => true]);
-        foreach (\App\Enums\Permission::all() as $permission) {
+        foreach (Permission::all() as $permission) {
             RolePermission::firstOrCreate(['role_id' => $role->id, 'permission' => $permission]);
         }
 
@@ -52,7 +54,7 @@ class InstallmentsSummaryTest extends TestCase
 
     private function headers(): array
     {
-        return ['Authorization' => 'Bearer ' . $this->token];
+        return ['Authorization' => 'Bearer '.$this->token];
     }
 
     private function unit(?Building $building = null): Unit
@@ -60,8 +62,8 @@ class InstallmentsSummaryTest extends TestCase
         $n = ++self::$sequence;
 
         $building ??= Building::create([
-            'name' => 'Building ' . $n,
-            'number' => 'B' . $n,
+            'name' => 'Building '.$n,
+            'number' => 'B'.$n,
             'type' => 'building',
             'area' => 1000,
             'floors_count' => 3,
@@ -80,7 +82,7 @@ class InstallmentsSummaryTest extends TestCase
         return Unit::create([
             'building_id' => $building->id,
             'floor_id' => $floor->id,
-            'name' => 'Unit ' . $n,
+            'name' => 'Unit '.$n,
             'type' => 'apartment',
             'activity' => 'residential',
             'purpose' => 'both',
@@ -94,8 +96,8 @@ class InstallmentsSummaryTest extends TestCase
     private function client(): Client
     {
         return Client::create([
-            'name' => 'Client ' . ++self::$sequence,
-            'phone' => '+201000000' . random_int(100, 999),
+            'name' => 'Client '.++self::$sequence,
+            'phone' => '+201000000'.random_int(100, 999),
         ]);
     }
 
@@ -188,6 +190,26 @@ class InstallmentsSummaryTest extends TestCase
         $this->assertSame(65000.0, (float) $row['total_remaining']);
     }
 
+    public function test_the_row_reports_what_is_overdue(): void
+    {
+        FrozenClock::parse('2026-06-01 10:00:00');
+
+        $contract = $this->saleContract([
+            ['due_date' => '2026-03-01', 'amount' => 15000], // past due, partly collected
+            ['due_date' => '2026-05-01', 'amount' => 15000], // past due
+            ['due_date' => '2026-07-01', 'amount' => 15000], // not due yet
+        ]);
+        $this->pay($contract, [1 => 5000]);
+
+        $row = $this->withHeaders($this->headers())
+            ->getJson('/api/v1/admin/reports/installments-summary?type=sale')
+            ->assertOk()
+            ->json('data.0');
+
+        // 10,000 still owed on the first row + 15,000 on the second; the July row is not overdue.
+        $this->assertSame(25000.0, (float) $row['overdue']);
+    }
+
     public function test_a_lease_row_uses_rent_dates_and_the_deposit(): void
     {
         $this->rentContract();
@@ -238,13 +260,13 @@ class InstallmentsSummaryTest extends TestCase
         $other = $this->rentContract();
 
         $this->withHeaders($this->headers())
-            ->getJson('/api/v1/admin/reports/installments-summary?building_id=' . $building->id)
+            ->getJson('/api/v1/admin/reports/installments-summary?building_id='.$building->id)
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.client_id', $client->id);
 
         $this->withHeaders($this->headers())
-            ->getJson('/api/v1/admin/reports/installments-summary?client_id=' . $client->id)
+            ->getJson('/api/v1/admin/reports/installments-summary?client_id='.$client->id)
             ->assertOk()
             ->assertJsonCount(1, 'data');
 
@@ -299,7 +321,7 @@ class InstallmentsSummaryTest extends TestCase
             'password' => 'password123',
         ])->json('data.token');
 
-        $this->withHeaders(['Authorization' => 'Bearer ' . $token])
+        $this->withHeaders(['Authorization' => 'Bearer '.$token])
             ->getJson('/api/v1/admin/reports/installments-summary')
             ->assertStatus(403);
     }
