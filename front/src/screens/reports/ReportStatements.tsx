@@ -21,6 +21,7 @@ import {
 import { Text, type BadgeTone } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { ChartCard, KpiGrid, ReportActions, ReportTable } from './shared'
+import type { PrintCell } from '@/kit/print'
 import { serialColumn } from '@/kit/codes'
 import { CODE_LABEL } from '@/lib/codes'
 import {
@@ -480,6 +481,60 @@ function BuildingStatement() {
     [],
   )
 
+  /** Sums for the closing totals row of the contracts table, over every contract of the building. */
+  const contractTotals = useMemo(() => {
+    const sum = (f: (r: ApiBuildingStatementContract) => number) => (data?.contracts ?? []).reduce((s, r) => s + f(r), 0)
+    return { value: sum((r) => r.value), paid: sum((r) => r.paid), remaining: sum((r) => r.remaining), due: sum((r) => r.due), overdue: sum((r) => r.overdue) }
+  }, [data])
+
+  /** The totals row on screen, one cell per visible column («الإجمالي» sits in the first one). */
+  const contractFooter = useMemo<ReactNode[]>(
+    () =>
+      columns
+        .filter((c) => !c.printOnly)
+        .map((c, i) => {
+          if (i === 0) return 'الإجمالي'
+          switch (c.key) {
+            case 'value':
+              return <Money v={contractTotals.value} />
+            case 'paid':
+              return <Money v={contractTotals.paid} />
+            case 'remaining':
+              return <Money v={contractTotals.remaining} warn />
+            case 'due':
+              return contractTotals.due > 0 ? <span className="tabular-nums text-warning">{egp(contractTotals.due)}</span> : <span className="text-fg-3">—</span>
+            case 'overdue':
+              return contractTotals.overdue > 0 ? <span className="tabular-nums text-danger">{egp(contractTotals.overdue)}</span> : <span className="text-fg-3">—</span>
+            default:
+              return ''
+          }
+        }),
+    [columns, contractTotals],
+  )
+
+  /** The same figures for the printed sheet and the Excel export (all columns, serial included). */
+  const contractPrintTotals = useMemo<PrintCell[]>(
+    () =>
+      columns.map((c, i) => {
+        if (i === 0) return 'الإجمالي'
+        switch (c.key) {
+          case 'value':
+            return contractTotals.value
+          case 'paid':
+            return contractTotals.paid
+          case 'remaining':
+            return contractTotals.remaining
+          case 'due':
+            return contractTotals.due
+          case 'overdue':
+            return contractTotals.overdue
+          default:
+            return ''
+        }
+      }),
+    [columns, contractTotals],
+  )
+
   const building = data?.building
   const totals = data?.totals
 
@@ -577,6 +632,7 @@ function BuildingStatement() {
               loading={loading}
               searchPlaceholder="ابحث برقم العقد أو العميل…"
               initialSort={{ key: 'contract_date', dir: 'desc' }}
+              footerRow={contractFooter}
               emptyText="لا توجد عقود لهذا العقار."
             />
           </ChartCard>
@@ -602,6 +658,7 @@ function BuildingStatement() {
             columns={columns}
             rows={data.contracts}
             lateRow={(r) => r.overdue > 0}
+            totalsRow={contractPrintTotals}
             shareText={`${data.counts.total} وحدة · مباعة ${data.counts.sold} · مؤجرة ${data.counts.rented} · محجوزة ${data.counts.reserved} · مغلقة ${data.counts.closed}`}
             details={[
               ['العقار', building.name],

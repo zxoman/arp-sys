@@ -117,8 +117,7 @@ export function ReportActions<T>({ title, fileName, columns, rows, shareText, de
       title,
       subtitle: shareText,
       lateRows: lateRow ? new Set(rows.flatMap((r, i) => (lateRow(r) ? [i] : []))) : undefined,
-      // The sheet's first column is the running number, so the totals row shifts by one.
-      totalsRow: totalsRow ? ['', ...totalsRow] : undefined,
+      totalsRow,
     })
     toast.success('تم تصدير الملف', `${rows.length} صف — ${title}`)
   }
