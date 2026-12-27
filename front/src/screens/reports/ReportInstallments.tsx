@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useData, egp, fmtDate, paymentLabel, upfrontLabel, type ContractStatus, type ContractType, type Installment, type ISODate } from '@/lib'
 import { addDays, addMonths, diffDays, toISO } from '@/lib/domain'
 import { TODAY_ISO } from '@/lib/domain'
@@ -7,7 +7,8 @@ import { AreaChart, BarChart, DonutChart, type DonutTone } from '@/kit/charts'
 import type { BadgeTone } from '@/components/ui'
 import { compose } from '../records'
 import type { RecordView } from '@/kit'
-import { FilterChips, goToReceipt } from '../movement/shared'
+import { FilterChips, fmtNum, goToReceipt } from '../movement/shared'
+import type { PrintCell } from '@/kit/print'
 import {
   ApiError,
   clearToken,
@@ -308,6 +309,23 @@ function SummaryView() {
     return { value, collected, remaining: sum((r) => r.totalRemaining), dpRemaining: sum((r) => r.upfrontRemaining), rate: value ? Math.round((collected / value) * 100) : 0 }
   }, [rows])
 
+  /** Sums for the closing totals row, over the whole filtered set. */
+  const totals = useMemo(() => {
+    const sum = (f: (r: SummaryRow) => number) => rows.reduce((s, r) => s + f(r), 0)
+    return {
+      unitPrice: sum((r) => r.unitPrice),
+      downPayment: sum((r) => r.downPayment),
+      downPaymentRemaining: sum((r) => r.downPaymentRemaining),
+      installmentsTotal: sum((r) => r.installmentsTotal),
+      paidInstallmentsCount: sum((r) => r.paidInstallmentsCount),
+      totalInstallments: sum((r) => r.totalInstallments),
+      monthlyRent: sum((r) => r.monthlyRent),
+      securityDeposit: sum((r) => r.securityDeposit),
+      overdue: sum((r) => r.overdue),
+      currentInstallmentRemaining: sum((r) => r.currentInstallmentRemaining),
+    }
+  }, [rows])
+
   const columns = useMemo<Column<SummaryRow>[]>(() => {
     const client = (header: string): Column<SummaryRow> => ({
       key: 'clientName',
@@ -380,6 +398,74 @@ function SummaryView() {
         ]
   }, [kind])
 
+  /** The closing totals row on screen (one cell per visible column). */
+  const footerRow = useMemo<ReactNode[]>(
+    () =>
+      columns.map((c) => {
+        switch (c.key) {
+          case 'clientName':
+            return 'الإجمالي'
+          case 'unitPrice':
+            return egp(totals.unitPrice)
+          case 'downPayment':
+            return egp(totals.downPayment)
+          case 'downPaymentRemaining':
+            return egp(totals.downPaymentRemaining)
+          case 'installmentsTotal':
+            return egp(totals.installmentsTotal)
+          case 'monthlyRent':
+            return egp(totals.monthlyRent)
+          case 'securityDeposit':
+            return egp(totals.securityDeposit)
+          case 'paidInstallmentsCount':
+            return (
+              <>
+                {fmtNum(totals.paidInstallmentsCount)} <span className="text-fg-3">من {fmtNum(totals.totalInstallments)}</span>
+              </>
+            )
+          case 'overdue':
+            return totals.overdue > 0 ? <span className="text-danger">{egp(totals.overdue)}</span> : <span className="text-fg-3">—</span>
+          case 'currentInstallmentRemaining':
+            return egp(totals.currentInstallmentRemaining)
+          default:
+            return ''
+        }
+      }),
+    [columns, totals],
+  )
+
+  /** The same figures for the printed/exported document. */
+  const printTotals = useMemo<PrintCell[]>(
+    () =>
+      columns.map((c) => {
+        switch (c.key) {
+          case 'clientName':
+            return 'الإجمالي'
+          case 'paidInstallmentsCount':
+            return `${totals.paidInstallmentsCount} من ${totals.totalInstallments}`
+          case 'unitPrice':
+            return totals.unitPrice
+          case 'downPayment':
+            return totals.downPayment
+          case 'downPaymentRemaining':
+            return totals.downPaymentRemaining
+          case 'installmentsTotal':
+            return totals.installmentsTotal
+          case 'monthlyRent':
+            return totals.monthlyRent
+          case 'securityDeposit':
+            return totals.securityDeposit
+          case 'overdue':
+            return totals.overdue
+          case 'currentInstallmentRemaining':
+            return totals.currentInstallmentRemaining
+          default:
+            return ''
+        }
+      }),
+    [columns, totals],
+  )
+
   const active = !!(buildingId || clientId || status)
   const label = kind === 'بيع' ? 'عقود البيع' : 'عقود الإيجار'
 
@@ -431,9 +517,17 @@ function SummaryView() {
         caption={`ملخص الأقساط والعقود — ${label}`}
         loading={loading}
         searchPlaceholder="ابحث بالعميل أو رقم الوحدة…"
+        footerRow={footerRow}
         emptyText="لا توجد عقود مطابقة."
       />
-      <ReportActions title={`ملخص الأقساط والعقود — ${label}`} fileName={`ملخص-${label.replace(/\s+/g, '-')}`} columns={columns} rows={rows} shareText={`${rows.length} عقد · المحصل ${egp(k.collected)} · المتبقي ${egp(k.remaining)}`} />
+      <ReportActions
+        title={`ملخص الأقساط والعقود — ${label}`}
+        fileName={`ملخص-${label.replace(/\s+/g, '-')}`}
+        columns={columns}
+        rows={rows}
+        shareText={`${rows.length} عقد · المحصل ${egp(k.collected)} · المتبقي ${egp(k.remaining)}`}
+        totalsRow={printTotals}
+      />
     </>
   )
 }

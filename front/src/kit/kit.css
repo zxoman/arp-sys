@@ -498,6 +498,17 @@
   .kit-table tr.kit-row.kit-row-down:hover td {
     background: color-mix(in srgb, var(--warning) 22%, transparent);
   }
+  /* The closing totals row of a report table (see DataTable#footerRow). */
+  .kit-table tr.kit-total-row td {
+    background: var(--menu-bg);
+    border-block-start: 2px solid var(--hairline);
+    border-block-end: 0;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .kit-table tr.kit-total-row:hover td {
+    background: var(--menu-bg);
+  }
   .kit-table tr.kit-spacer td {
     padding: 0;
     border: 0;

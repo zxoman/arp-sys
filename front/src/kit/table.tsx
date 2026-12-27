@@ -171,6 +171,11 @@ export type DataTableProps<T> = {
    */
   searchAside?: ReactNode
   /**
+   * A closing totals row, one cell per on-screen column. It is rendered under the last page's rows
+   * (and at the very end of a virtual list), not repeated on every page.
+   */
+  footerRow?: readonly ReactNode[]
+  /**
    * Server-side search: when set, the table doesn't filter locally and shows this value in the search
    * box. Use with `serverPagination` so the caller controls paging and refetches.
    */
@@ -255,6 +260,7 @@ export function DataTable<T>({
   searchable = true,
   searchPlaceholder = 'ابحث في الجدول…',
   searchAside,
+  footerRow,
   serverSearch,
   serverPagination,
   serverSort,
@@ -586,6 +592,16 @@ export function DataTable<T>({
                 {virtual && end < total && (
                   <tr className="kit-spacer" aria-hidden="true">
                     <td colSpan={columnCount} style={{ height: (total - end) * rowHeight }} />
+                  </tr>
+                )}
+                {footerRow && total > 0 && (virtual || currentPage >= pageCount - 1) && (
+                  <tr className="kit-row kit-total-row t-body">
+                    {screenColumns.map((column, i) => (
+                      <td key={column.key} className={cn(alignClass[column.align ?? 'start'], column.className)}>
+                        {footerRow[i] ?? null}
+                      </td>
+                    ))}
+                    {actions && <td className="kit-col-actions" />}
                   </tr>
                 )}
                 {total === 0 && (
