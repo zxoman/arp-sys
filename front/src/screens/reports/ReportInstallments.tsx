@@ -7,7 +7,7 @@ import { AreaChart, BarChart, DonutChart, type DonutTone } from '@/kit/charts'
 import type { BadgeTone } from '@/components/ui'
 import { compose } from '../records'
 import type { RecordView } from '@/kit'
-import { FilterChips, fmtNum, goToReceipt } from '../movement/shared'
+import { FilterChips, goToReceipt } from '../movement/shared'
 import type { PrintCell } from '@/kit/print'
 import {
   ApiError,
@@ -420,7 +420,7 @@ function SummaryView() {
           case 'paidInstallmentsCount':
             return (
               <>
-                {fmtNum(totals.paidInstallmentsCount)} <span className="text-fg-3">من {fmtNum(totals.totalInstallments)}</span>
+                {totals.paidInstallmentsCount} <span className="text-fg-3">من {totals.totalInstallments}</span>
               </>
             )
           case 'overdue':

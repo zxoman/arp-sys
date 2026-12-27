@@ -7,6 +7,8 @@ export type XlsxOptions = {
   sheetName?: string
   /** Row indexes (0-based, in `rows`) rendered with a red background and border. */
   lateRows?: ReadonlySet<number>
+  /** Closing totals row, aligned with `headers` (the leading `#` cell is added here). */
+  totalsRow?: readonly CellValue[]
 }
 
 const NAVY = 'FF1F3A5F'
@@ -21,7 +23,7 @@ export async function exportXlsx(
   filename: string,
   headers: readonly string[],
   rows: readonly (readonly CellValue[])[],
-  { title, subtitle, sheetName = 'البيانات', lateRows }: XlsxOptions = {},
+  { title, subtitle, sheetName = 'البيانات', lateRows, totalsRow }: XlsxOptions = {},
 ): Promise<void> {
   const { default: ExcelJS } = await import('exceljs')
   const wb = new ExcelJS.Workbook()
@@ -86,6 +88,22 @@ export async function exportXlsx(
     ws.getRow(r).height = 24
     r++
   })
+
+  if (totalsRow?.length) {
+    const totalBg = 'FFE2E8F0'
+    ;['', ...totalsRow].forEach((v, i) => {
+      const c = ws.getCell(r, i + 1)
+      c.value = v == null ? '' : v
+      c.font = { name: FONT, size: 12, bold: true, color: { argb: NAVY } }
+      c.alignment = { horizontal: i === 0 || typeof v === 'number' ? 'center' : 'right', vertical: 'middle', wrapText: true }
+      if (typeof v === 'number') c.numFmt = Number.isInteger(v) ? '#,##0' : '#,##0.00'
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: totalBg } }
+      c.border = { top: { style: 'medium', color: { argb: NAVY } }, bottom: thin, left: thin, right: thin }
+      widths[i] = Math.max(widths[i] ?? 0, String(v ?? '').length)
+    })
+    ws.getRow(r).height = 26
+    r++
+  }
 
   widths.forEach((w, i) => {
     ws.getColumn(i + 1).width = i === 0 ? 7 : Math.min(42, Math.max(14, Math.ceil(w * 1.35) + 4))
