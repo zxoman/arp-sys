@@ -12,6 +12,20 @@
 - PHP 8.2+ وComposer، MariaDB/MySQL 10.4+ (الهدف MySQL 8)
 - Node.js 20+ وnpm
 
+## تشغيل محلي بأمر واحد
+
+```bash
+./run.sh            # قاعدة بيانات محلية (MariaDB) + الـAPI :8000 + الواجهة :8443
+./run.sh status     # اللي شغّال دلوقتي
+./run.sh stop       # إيقاف الكل
+./run.sh restart    # إعادة التشغيل
+```
+
+`run.sh` في جذر المشروع يشغّل الحزمة كاملة محليًا: قاعدة البيانات في `/tmp/opencode` (اتعمل لها
+`migrate --seed` أول مرة فقط، فالمدير `admin / password123`)، ثم الـAPI عبر `backend/scripts/serve.sh`،
+ثم واجهة Vite. لو ميناء مشغول: `API_PORT=8001 ./run.sh`. السجلات في `/tmp/opencode/*.log`.
+لا يلمس السيرفر الحقيقي ولا ملفات المشروع.
+
 ## تشغيل الخادم
 
 ```bash
