@@ -267,6 +267,7 @@ const SORT_FIELDS: Record<string, string> = {
   id: 'id',
   date: 'reservation_date',
   status: 'status',
+  unit: 'unit',
 }
 
 type NewDraft = {
@@ -320,7 +321,8 @@ export default function Reservations() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('الكل')
-  const [sort, setSort] = useState<SortState>({ key: 'date', dir: 'desc' })
+  // Default order: by unit (building first, then the unit number; building-level reservations last).
+  const [sort, setSort] = useState<SortState>({ key: 'unit', dir: 'asc' })
   const [page, setPage] = useState(0)
   const [reloadKey, setReloadKey] = useState(0)
 
@@ -662,7 +664,7 @@ export default function Reservations() {
       {
         key: 'unit',
         header: 'الوحدة',
-        sortable: false,
+        value: (r) => [r.building_name, r.unit_name].filter(Boolean).join(' '),
         cell: (r) =>
           r.unit_id ? (
             <div className="leading-tight">

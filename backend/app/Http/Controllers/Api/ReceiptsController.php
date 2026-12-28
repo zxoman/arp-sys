@@ -8,6 +8,7 @@ use App\Http\Requests\Receipts\StoreReceiptRequest;
 use App\Http\Resources\Receipts\ReceiptResource;
 use App\Models\Receipt;
 use App\Services\Payments\ReceiptService;
+use App\Support\Sort\UnitOrder;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -59,14 +60,25 @@ class ReceiptsController extends Controller
             });
         }
 
+        // Default order (and «الوحدة»): building first, then the unit number naturally.
         $sortable = ['id', 'number', 'paid_at', 'total_amount', 'status', 'created_at'];
-        $sort = (string) request('sort', 'paid_at');
-        $dir = request('dir') === 'asc' ? 'asc' : 'desc';
+        $sort = (string) request('sort', 'unit');
+        $dir = request('dir') === 'desc' ? 'desc' : 'asc';
+        $byUnit = $sort === 'unit' || ! in_array($sort, $sortable, true);
 
-        $query
-            ->with('contract.client', 'contract.unit.building', 'installmentPayments.installment', 'downPayments', 'createdBy')
-            ->orderBy(in_array($sort, $sortable, true) ? $sort : 'paid_at', $dir)
-            ->orderBy('id', $dir);
+        $query->with('contract.client', 'contract.unit.building', 'installmentPayments.installment', 'downPayments', 'createdBy');
+
+        if ($byUnit) {
+            UnitOrder::apply(
+                $query,
+                '(select b.name from buildings b join units u on u.building_id = b.id join contracts c on c.unit_id = u.id where c.id = receipts.contract_id)',
+                '(select u.name from units u join contracts c on c.unit_id = u.id where c.id = receipts.contract_id)',
+                $dir
+            );
+            $query->orderBy('receipts.id');
+        } else {
+            $query->orderBy($sort, $dir)->orderBy('id', $dir);
+        }
 
         $perPage = max(1, min((int) request('per_page', 15), 100));
         $receipts = $query->paginate($perPage)->withQueryString();

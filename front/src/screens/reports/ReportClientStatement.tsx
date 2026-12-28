@@ -5,6 +5,7 @@ import { CONTRACT_TYPE_TONE, contractTypeLabel } from '../movement/shared'
 import { Combobox, DatePicker, GlassSurface, IconAlert, IconCheckCircle, IconFile, IconPhone, IconUsers, IconWallet, Select, StatusChip, SummaryCard, type Column } from '@/kit'
 import { Text, type BadgeTone } from '@/components/ui'
 import type { PrintCell } from '@/kit/print'
+import { byUnit } from '@/lib/units'
 import { ChartCard, KpiGrid, ReportActions, ReportFilterBar, ReportTable, inRange } from './shared'
 import { serialColumn } from '@/kit/codes'
 import { CODE_LABEL } from '@/lib/codes'
@@ -321,7 +322,13 @@ export default function ReportClientStatement() {
     () => [
       { key: 'number', header: CODE_LABEL.contract, cell: (r) => <span className="font-semibold tabular-nums text-fg">{r.number}</span> },
       serialColumn('contract', (r) => r.number),
-      { key: 'unit', header: 'الوحدة', value: (r) => unitWithBuilding(r.building, r.unit) ?? '', cell: (r) => unitWithBuilding(r.building, r.unit) ?? <span className="text-fg-3">—</span> },
+      {
+        key: 'unit',
+        header: 'الوحدة',
+        compare: byUnit((r: ContractRow) => r.unit, (r: ContractRow) => r.building),
+        value: (r) => unitWithBuilding(r.building, r.unit) ?? '',
+        cell: (r) => unitWithBuilding(r.building, r.unit) ?? <span className="text-fg-3">—</span>,
+      },
       { key: 'type', header: 'النوع', value: (r) => contractTypeLabel(r.type), cell: (r) => <StatusChip status={contractTypeLabel(r.type)} tone={CONTRACT_TYPE_TONE[r.type]} size="sm" /> },
       { key: 'value', header: 'قيمة العقد', align: 'end', cell: (r) => <Money v={r.value} /> },
       { key: 'upfront', header: 'المقدم/التأمين', align: 'end', cell: (r) => <Money v={r.upfront} /> },
@@ -502,7 +509,7 @@ export default function ReportClientStatement() {
               caption={data ? `عقود ${data.client.name}` : 'عقود العميل'}
               searchable={false}
               loading={loading}
-              initialSort={{ key: 'number', dir: 'asc' }}
+              initialSort={{ key: 'unit', dir: 'asc' }}
               emptyText="لا توجد عقود لهذا العميل."
               exportName={`عقود-${(data?.client.name ?? 'عميل').replace(/\s+/g, '-')}-${REAL_TODAY}`}
             />

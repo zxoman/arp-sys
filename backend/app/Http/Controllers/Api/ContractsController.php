@@ -17,6 +17,7 @@ use App\Models\Installment;
 use App\Models\InstallmentPayment;
 use App\Services\Contracts\ContractService;
 use App\Services\Contracts\InstallmentService;
+use App\Support\Sort\UnitOrder;
 use Illuminate\Http\JsonResponse;
 
 class ContractsController extends Controller
@@ -53,9 +54,11 @@ class ContractsController extends Controller
             });
         }
 
+        // Default order (and «الوحدة»): building first, then the unit number naturally.
         $sortable = ['id', 'number', 'type', 'contract_date', 'total_price', 'status', 'created_at'];
-        $sort = (string) request('sort', 'created_at');
-        $dir = request('dir') === 'asc' ? 'asc' : 'desc';
+        $sort = (string) request('sort', 'unit');
+        $dir = request('dir') === 'desc' ? 'desc' : 'asc';
+        $byUnit = $sort === 'unit' || ! in_array($sort, $sortable, true);
 
         // Counts for the type chips, taken before the type filter: the table itself is server-filtered,
         // so the client cannot count the chips from the rows it received.
@@ -72,8 +75,19 @@ class ContractsController extends Controller
         $query
             ->with('client', 'unit.building', 'reservation', 'installments')
             ->withSum(['downPayments as down_payments_sum' => fn ($q) => $q->where('status', 'valid')->whereNull('deleted_at')], 'amount')
-            ->withSum(['installmentPayments as installment_payments_sum' => fn ($q) => $q->where('status', 'valid')->whereNull('deleted_at')], 'amount')
-            ->orderBy(in_array($sort, $sortable, true) ? $sort : 'created_at', $dir);
+            ->withSum(['installmentPayments as installment_payments_sum' => fn ($q) => $q->where('status', 'valid')->whereNull('deleted_at')], 'amount');
+
+        if ($byUnit) {
+            UnitOrder::apply(
+                $query,
+                '(select b.name from buildings b join units u on u.building_id = b.id where u.id = contracts.unit_id)',
+                '(select u.name from units u where u.id = contracts.unit_id)',
+                $dir
+            );
+            $query->orderBy('contracts.id');
+        } else {
+            $query->orderBy($sort, $dir);
+        }
 
         $perPage = max(1, min((int) request('per_page', 15), 100));
         $contracts = $query->paginate($perPage)->withQueryString();

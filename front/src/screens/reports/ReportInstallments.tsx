@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useData, egp, fmtDate, paymentLabel, upfrontLabel, type ContractStatus, type ContractType, type Installment, type ISODate } from '@/lib'
 import { addDays, addMonths, diffDays, toISO } from '@/lib/domain'
 import { TODAY_ISO } from '@/lib/domain'
+import { byUnit } from '@/lib/units'
 import { Btn, Combobox, DatePicker, IconAlert, IconCalendar, IconCheckCircle, IconFile, IconInfo, IconTrendUp, IconWallet, LiquidTabs, Select, StatusChip, SummaryCard, type Column } from '@/kit'
 import { AreaChart, BarChart, DonutChart, type DonutTone } from '@/kit/charts'
 import type { BadgeTone } from '@/components/ui'
@@ -99,6 +100,7 @@ type SummaryRow = {
   clientId: string
   clientName: string
   buildingId: string
+  buildingName: string
   unitNumber: string
   startDate: ISODate | null
   endDate: ISODate | null
@@ -154,6 +156,7 @@ function useSummaryRows(): SummaryRow[] {
             clientId: c.clientId,
             clientName: client?.fullName ?? '—',
             buildingId: unit?.buildingId ?? '',
+            buildingName: look.building.get(unit?.buildingId ?? '')?.name ?? '',
             unitNumber: unit?.number ?? '—',
             startDate: c.type === 'إيجار' ? c.startDate : null,
             endDate: c.type === 'إيجار' ? c.endDate : null,
@@ -190,6 +193,7 @@ const summaryRowFromApi = (r: ApiInstallmentsSummaryRow): SummaryRow => ({
   clientId: r.client_id === null ? '' : String(r.client_id),
   clientName: r.client_name ?? '—',
   buildingId: r.building_id === null ? '' : String(r.building_id),
+  buildingName: r.building_name ?? '',
   unitNumber: r.unit_name ?? '—',
   startDate: r.start_date,
   endDate: r.end_date,
@@ -334,7 +338,9 @@ function SummaryView() {
       headerClassName: `${HC} kit-sticky`,
       className: `${TC} kit-sticky font-semibold text-fg`,
     })
-    const unit = ctype('رقم الوحدة', 'unitNumber', '5.5rem')
+    const unit = ctype('رقم الوحدة', 'unitNumber', '5.5rem', {
+      compare: byUnit((r: SummaryRow) => r.unitNumber, (r: SummaryRow) => r.buildingName),
+    })
     const paidCount = ctype('الأقساط المسددة', 'paidInstallmentsCount', '6.5rem', {
       align: 'end',
       csv: (r) => `${r.paidInstallmentsCount} من ${r.totalInstallments}`,
@@ -517,6 +523,7 @@ function SummaryView() {
         caption={`ملخص الأقساط والعقود — ${label}`}
         loading={loading}
         searchPlaceholder="ابحث بالعميل أو رقم الوحدة…"
+        initialSort={{ key: 'unitNumber', dir: 'asc' }}
         footerRow={footerRow}
         emptyText="لا توجد عقود مطابقة."
       />
@@ -571,7 +578,7 @@ function LeasesView() {
       { key: 'clientName', header: 'المستأجر', minWidth: '9.5rem', headerClassName: `${HC} kit-sticky`, className: `${TC} kit-sticky font-semibold text-fg` },
       c(CODE_LABEL.contract, 'number', '6rem'),
       serialColumn('contract', (r: Lease) => r.number),
-      c('رقم الوحدة', 'unitNumber', '5.5rem'),
+      c('رقم الوحدة', 'unitNumber', '5.5rem', { compare: byUnit((r: Lease) => r.unitNumber, (r: Lease) => r.buildingName) }),
       c('الإيجار الشهري', 'monthlyRent', '7rem', { align: 'end', cell: (r) => <Money v={r.monthlyRent} /> }),
       c('التأمين', 'securityDeposit', '6.5rem', { align: 'end', cell: (r) => <Money v={r.securityDeposit} /> }),
       c('تاريخ البداية', 'startDate', '6.5rem', { align: 'end', cell: (r) => fmtDate(r.startDate) }),
@@ -601,7 +608,7 @@ function LeasesView() {
         <SummaryCard label="إجمالي التأمينات" value={rows.reduce((s, r) => s + r.securityDeposit, 0)} format={egp} tone="neutral" icon={<IconCheckCircle size={20} />} />
         <SummaryCard label="المتبقي من الإيجار" value={rows.reduce((s, r) => s + r.totalRemaining, 0)} format={egp} tone="warning" icon={<IconAlert size={20} />} />
       </KpiGrid>
-      <ReportTable rows={rows} columns={columns} rowKey={(r) => r.id} caption={`عقود الإيجار — ${tab}`} searchPlaceholder="ابحث بالمستأجر أو رقم العقد أو الوحدة…" initialSort={{ key: tab === 'النشطة' || tab === 'المنتهية' ? 'number' : 'daysLeft', dir: 'asc' }} emptyText="لا توجد عقود إيجار في هذا العرض." />
+      <ReportTable rows={rows} columns={columns} rowKey={(r) => r.id} caption={`عقود الإيجار — ${tab}`} searchPlaceholder="ابحث بالمستأجر أو رقم العقد أو الوحدة…" initialSort={{ key: 'unitNumber', dir: 'asc' }} emptyText="لا توجد عقود إيجار في هذا العرض." />
       <ReportActions title={`عقود الإيجار — ${tab}`} fileName={`عقود-الإيجار-${tab.replace(/\s+/g, '-')}`} columns={columns} rows={rows} shareText={`${rows.length} عقد إيجار · إيجار شهري ${egp(monthly)}`} />
     </>
   )
@@ -758,7 +765,7 @@ function AgingView() {
       { key: 'number', header: CODE_LABEL.contract, cell: (r) => <span className="font-semibold tabular-nums text-fg">{r.number}</span> },
       serialColumn('contract', (r: AgingRow) => r.number),
       { key: 'clientName', header: 'العميل' },
-      { key: 'unitNumber', header: 'الوحدة' },
+      { key: 'unitNumber', header: 'الوحدة', compare: byUnit((r: AgingRow) => r.unitNumber, (r: AgingRow) => r.buildingName) },
       { key: 'seq', header: 'الدفعة', value: (r) => r.seq, csv: (r) => paymentLabel(r.type, r.seq), cell: (r) => <span className="tabular-nums">{paymentLabel(r.type, r.seq)}</span> },
       { key: 'dueDate', header: 'تاريخ الاستحقاق', cell: (r) => <span className="tabular-nums">{fmtDate(r.dueDate)}</span> },
       { key: 'amount', header: 'قيمة الدفعة', align: 'end', cell: (r) => <Money v={r.amount} /> },
@@ -872,7 +879,7 @@ function AgingView() {
         loading={loading}
         detail={detail}
         searchPlaceholder="ابحث بالعميل أو العقد أو الوحدة…"
-        initialSort={{ key: 'days', dir: 'desc' }}
+        initialSort={{ key: 'unitNumber', dir: 'asc' }}
         emptyText="لا توجد أقساط مستحقة أو متأخرة."
       />
       <ReportActions title="الأقساط المستحقة والمتأخرة" fileName="الأقساط-المتأخرة" lateRow={(r) => r.days > 0} columns={columns} rows={rows} shareText={`${rows.length} قسط متأخر بإجمالي ${egp(totals[bucket].total)}`} />
@@ -1249,7 +1256,7 @@ function DailyView() {
       serialColumn('receipt', (r: ReceiptRow) => r.receiptNumber ?? ''),
       { key: 'number', header: CODE_LABEL.contract, cell: (r) => <span className="tabular-nums">{r.number}</span> },
       { key: 'clientName', header: 'العميل' },
-      { key: 'unitName', header: 'الوحدة' },
+      { key: 'unitName', header: 'الوحدة', compare: byUnit((r: ReceiptRow) => r.unitName, (r: ReceiptRow) => r.buildingName) },
       { key: 'buildingName', header: 'المبنى' },
       { key: 'kind', header: 'البيان' },
       { key: 'method', header: 'طريقة الدفع' },
@@ -1271,7 +1278,7 @@ function DailyView() {
       },
       { key: 'number', header: CODE_LABEL.contract, cell: (r) => <span className="tabular-nums">{r.number}</span> },
       { key: 'clientName', header: 'العميل' },
-      { key: 'unitName', header: 'الوحدة' },
+      { key: 'unitName', header: 'الوحدة', compare: byUnit((r: CancelledRow) => r.unitName) },
       { key: 'kind', header: 'البيان' },
       { key: 'method', header: 'طريقة الدفع' },
       { key: 'amount', header: 'المبلغ', align: 'end', cell: (r) => <Money v={r.amount} warn /> },
@@ -1326,7 +1333,7 @@ function DailyView() {
         caption="دفعات الفترة"
         loading={loading}
         searchPlaceholder="ابحث برقم الإيصال أو العميل أو العقد…"
-        initialSort={{ key: 'date', dir: 'desc' }}
+        initialSort={{ key: 'unitName', dir: 'asc' }}
         emptyText="لا توجد دفعات في هذه الفترة."
       />
       {summary && summary.lines !== summary.receipts && (
@@ -1346,7 +1353,7 @@ function DailyView() {
             rowKey={(r) => r.id}
             caption="دفعات ملغاة"
             searchable={false}
-            initialSort={{ key: 'cancelledAt', dir: 'desc' }}
+            initialSort={{ key: 'unitName', dir: 'asc' }}
             emptyText="لا توجد دفعات ملغاة."
           />
         </div>

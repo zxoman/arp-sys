@@ -10,6 +10,7 @@ use App\Models\Contract;
 use App\Models\Installment;
 use App\Support\Money\Money;
 use App\Support\Money\MoneyCalculator;
+use App\Support\Sort\UnitOrder;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -53,7 +54,8 @@ class CollectionsController extends Controller
             'remaining' => 'installments.remaining',
             'sequence_number' => 'installments.sequence_number',
         ];
-        $sort = (string) $request->query('sort', 'due_date');
+        // Default order (and «الوحدة»): building first, then the unit number naturally.
+        $sort = (string) $request->query('sort', 'unit');
         $dir = $request->query('dir') === 'desc' ? 'desc' : 'asc';
 
         if ($sort === 'contract_number') {
@@ -61,8 +63,15 @@ class CollectionsController extends Controller
                 Contract::query()->select('number')->whereColumn('contracts.id', 'installments.contract_id'),
                 $dir
             );
+        } elseif ($sort === 'unit' || $sort === 'unit_name' || ! isset($sortable[$sort])) {
+            UnitOrder::apply(
+                $query,
+                '(select b.name from buildings b join units u on u.building_id = b.id join contracts c on c.unit_id = u.id where c.id = installments.contract_id)',
+                '(select u.name from units u join contracts c on c.unit_id = u.id where c.id = installments.contract_id)',
+                $dir
+            );
         } else {
-            $query->orderBy($sortable[$sort] ?? 'installments.due_date', $dir);
+            $query->orderBy($sortable[$sort], $dir);
         }
         $query->orderBy('installments.id', $dir);
 
@@ -98,7 +107,7 @@ class CollectionsController extends Controller
         }
         $this->applyDateRange($query, $request, 'contracts.contract_date');
 
-        $sort = (string) $request->query('sort', 'due_date');
+        $sort = (string) $request->query('sort', 'unit');
         $dir = $request->query('dir') === 'desc' ? 'desc' : 'asc';
         $sortable = [
             'id' => 'contracts.id',
@@ -110,8 +119,15 @@ class CollectionsController extends Controller
             $query->orderByRaw("{$paid} {$dir}");
         } elseif ($sort === 'remaining') {
             $query->orderByRaw("{$remaining} {$dir}");
+        } elseif ($sort === 'unit' || $sort === 'unit_name' || ! isset($sortable[$sort])) {
+            UnitOrder::apply(
+                $query,
+                '(select b.name from buildings b join units u on u.building_id = b.id where u.id = contracts.unit_id)',
+                '(select u.name from units u where u.id = contracts.unit_id)',
+                $dir
+            );
         } else {
-            $query->orderBy($sortable[$sort] ?? 'contracts.contract_date', $dir);
+            $query->orderBy($sortable[$sort], $dir);
         }
         $query->orderBy('contracts.id', $dir);
 
@@ -385,7 +401,7 @@ class CollectionsController extends Controller
 
     private function downPaymentRemainingExpression(): string
     {
-        return '(contracts.agreed_down_payment - ' . $this->downPaymentPaidExpression() . ')';
+        return '(contracts.agreed_down_payment - '.$this->downPaymentPaidExpression().')';
     }
 
     private function monthRange(Request $request): array
@@ -394,7 +410,7 @@ class CollectionsController extends Controller
         if (! preg_match('/^\d{4}-\d{2}$/', $month)) {
             $month = Carbon::today()->format('Y-m');
         }
-        $start = Carbon::createFromFormat('Y-m-d', $month . '-01')->startOfMonth();
+        $start = Carbon::createFromFormat('Y-m-d', $month.'-01')->startOfMonth();
 
         return [$month, $start, $start->copy()->endOfMonth()];
     }

@@ -6,6 +6,7 @@ use App\Enums\ContractStatus;
 use App\Enums\ContractType;
 use App\Enums\InstallmentStatus;
 use App\Models\Contract;
+use App\Support\Sort\UnitOrder;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -60,9 +61,13 @@ class InstallmentsSummaryService extends BaseReportService
                 $q->where('remaining', '>', 0)
                     ->where('status', '!=', InstallmentStatus::CANCELLED->value)
                     ->whereDate('due_date', '<', $today->toDateString());
-            }], 'remaining')
-            ->orderBy('contracts.number')
-            ->get();
+            }], 'remaining');
+        UnitOrder::apply(
+            $contracts,
+            '(select b.name from buildings b join units u on u.building_id = b.id where u.id = contracts.unit_id)',
+            '(select u.name from units u where u.id = contracts.unit_id)'
+        );
+        $contracts = $contracts->orderBy('contracts.number')->get();
 
         $rows = $contracts->map(fn (Contract $contract) => $this->row($contract))->all();
 

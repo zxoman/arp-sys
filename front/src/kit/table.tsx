@@ -146,6 +146,11 @@ export type Column<T> = {
   className?: string
   /** Left out of the on-screen table but kept in print and export (e.g. a serial number for ordering printed papers). */
   printOnly?: boolean
+  /**
+   * Custom sort comparator (used instead of `value`); e.g. a unit column ordered by building and
+   * then unit number (see `byUnit` in `@/lib/units`).
+   */
+  compare?: (a: T, b: T) => number
 }
 
 export type SortState = { key: string; dir: 'asc' | 'desc' } | null
@@ -305,13 +310,18 @@ export function DataTable<T>({
     const column = sort && columns.find((c) => c.key === sort.key)
     if (!serverSort && sort && column) {
       const direction = sort.dir === 'asc' ? 1 : -1
-      const values = new Map(order.map((i) => [i, cellValue(column, rows[i])]))
-      order.sort((a, b) => {
-        const va = values.get(a)
-        const vb = values.get(b)
-        if (isEmpty(va) || isEmpty(vb)) return isEmpty(va) === isEmpty(vb) ? a - b : isEmpty(va) ? 1 : -1
-        return direction * compareValues(va, vb) || a - b
-      })
+      if (column.compare) {
+        const compare = column.compare
+        order.sort((a, b) => direction * compare(rows[a], rows[b]) || a - b)
+      } else {
+        const values = new Map(order.map((i) => [i, cellValue(column, rows[i])]))
+        order.sort((a, b) => {
+          const va = values.get(a)
+          const vb = values.get(b)
+          if (isEmpty(va) || isEmpty(vb)) return isEmpty(va) === isEmpty(vb) ? a - b : isEmpty(va) ? 1 : -1
+          return direction * compareValues(va, vb) || a - b
+        })
+      }
     }
     return order.map((i) => rows[i])
   }, [rows, columns, query, sort, searchIndex, serverSearch, serverSort])

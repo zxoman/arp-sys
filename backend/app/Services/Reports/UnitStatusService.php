@@ -9,6 +9,7 @@ use App\Enums\UnitStatus;
 use App\Models\Contract;
 use App\Models\Reservation;
 use App\Models\Unit;
+use App\Support\Sort\UnitOrder;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -34,11 +35,9 @@ class UnitStatusService extends BaseReportService
             ->when($filters['building_id'] ?? null, fn ($q, $id) => $q->where('building_id', $id))
             ->when($filters['floor_id'] ?? null, fn ($q, $id) => $q->where('floor_id', $id))
             ->when($filters['type'] ?? null, fn ($q, $type) => $q->where('type', $type))
-            ->when($filters['purpose'] ?? null, fn ($q, $purpose) => $q->where('purpose', $purpose))
-            ->orderBy('building_id')
-            ->orderBy('floor_id')
-            ->orderBy('name')
-            ->get();
+            ->when($filters['purpose'] ?? null, fn ($q, $purpose) => $q->where('purpose', $purpose));
+        UnitOrder::apply($units, '(select b.name from buildings b where b.id = units.building_id)', 'units.name');
+        $units = $units->orderBy('units.floor_id')->orderBy('units.id')->get();
 
         // One open contract / reservation per unit: the latest one, because a unit may have older
         // cancelled history behind it.

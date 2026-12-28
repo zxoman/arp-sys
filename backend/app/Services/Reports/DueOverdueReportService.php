@@ -5,6 +5,7 @@ namespace App\Services\Reports;
 use App\Enums\ContractStatus;
 use App\Models\Installment;
 use App\Support\Money\MoneyCalculator;
+use App\Support\Sort\UnitOrder;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -31,8 +32,14 @@ class DueOverdueReportService extends BaseReportService
     ): array {
         $today = Carbon::today();
 
-        $rows = $this->scope($today, $type, $buildingId, $clientId)
-            ->with('contract.client', 'contract.unit.building')
+        $query = $this->scope($today, $type, $buildingId, $clientId)
+            ->with('contract.client', 'contract.unit.building');
+        UnitOrder::apply(
+            $query,
+            '(select b.name from buildings b join units u on u.building_id = b.id join contracts c on c.unit_id = u.id where c.id = installments.contract_id)',
+            '(select u.name from units u join contracts c on c.unit_id = u.id where c.id = installments.contract_id)'
+        );
+        $rows = $query
             ->orderBy('installments.due_date')
             ->orderBy('installments.id')
             ->get()

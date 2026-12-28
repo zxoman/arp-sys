@@ -366,7 +366,7 @@ export default function ContractEnd() {
         }
         searchPlaceholder="ابحث برقم العقد أو العميل…"
         exportName="المرتجعات"
-        initialSort={{ key: 'date', dir: 'desc' }}
+        initialSort={{ key: 'unitLabel', dir: 'asc' }}
         emptyText={loadError ? 'لا توجد بيانات من الخادم.' : 'لا توجد عقود ملغاة. أي عقد يُلغى من «العقود» يظهر هنا.'}
       />
 

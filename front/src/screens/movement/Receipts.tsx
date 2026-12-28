@@ -3,6 +3,7 @@ import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/cn'
 import { useData, egp, fmtDate, type ISODate, type Settings } from '@/lib'
 import { TODAY_ISO } from '@/lib/domain'
+import { byUnit } from '@/lib/units'
 import {
   ApiError,
   cancelReceipt,
@@ -126,6 +127,7 @@ const SORT_FIELDS: Record<string, string> = {
   date: 'paid_at',
   amount: 'total_amount',
   status: 'status',
+  unit: 'unit',
 }
 const STATUS_FROM_API: Record<string, string> = { valid: 'مدفوع', cancelled: 'ملغي' }
 
@@ -224,7 +226,8 @@ export default function Receipts() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('الكل')
-  const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>({ key: 'date', dir: 'desc' })
+  // Default order: by unit (building first, then the unit number).
+  const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>({ key: 'unit', dir: 'asc' })
   const [page, setPage] = useState(0)
   const [reloadKey, setReloadKey] = useState(0)
   const reload = () => setReloadKey((k) => k + 1)
@@ -800,7 +803,6 @@ export default function Receipts() {
       {
         key: 'unit',
         header: 'الوحدة',
-        sortable: false,
         value: (r) => [r.building_name, r.unit_name].filter(Boolean).join(' '),
         cell: (r) => [r.building_name, r.unit_name].filter(Boolean).join(' ') || '—',
       },
@@ -849,7 +851,15 @@ export default function Receipts() {
   const unitColumns = useMemo<Column<UnitRow>[]>(() => {
     const base: Column<UnitRow>[] = [
       { key: 'building', header: 'العقار', sortable: false, value: (u) => u.building ?? '', cell: (u) => u.building ?? <span className="text-fg-3">—</span> },
-      { key: 'unit', header: 'الوحدة', sortable: false, value: (u) => u.name, cell: (u) => <span className="font-semibold text-fg">{u.name || '—'}</span> },
+      {
+        key: 'unit',
+        header: 'الوحدة',
+        // The drill-down list is server-paged (already by unit); only a client's own units sort here.
+        sortable: Boolean(pickedClient),
+        compare: byUnit((u) => u.name, (u) => u.building),
+        value: (u) => u.name,
+        cell: (u) => <span className="font-semibold text-fg">{u.name || '—'}</span>,
+      },
       { key: 'type', header: 'النوع', sortable: false, value: (u) => u.type ?? '', cell: (u) => u.type ?? <span className="text-fg-3">—</span> },
     ]
     if (pickedClient) {
@@ -1230,6 +1240,7 @@ export default function Receipts() {
               </span>
             }
             caption={pickedClient ? 'وحدات العميل' : 'الوحدات'}
+            initialSort={pickedClient ? { key: 'unit', dir: 'asc' } : undefined}
             loading={navLoading}
             searchPlaceholder={pickedClient ? 'ابحث في وحدات العميل…' : 'ابحث باسم العقار أو رقم الوحدة…'}
             searchAside={searchByControl}

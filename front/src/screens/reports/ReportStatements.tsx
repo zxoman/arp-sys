@@ -22,6 +22,7 @@ import { Text, type BadgeTone } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { ChartCard, KpiGrid, ReportActions, ReportTable } from './shared'
 import type { PrintCell } from '@/kit/print'
+import { byUnit } from '@/lib/units'
 import { serialColumn } from '@/kit/codes'
 import { CODE_LABEL } from '@/lib/codes'
 import {
@@ -456,7 +457,7 @@ function BuildingStatement() {
       { key: 'number', header: CODE_LABEL.contract, cell: (r) => <span className="font-semibold tabular-nums text-fg">{r.number}</span> },
       serialColumn('contract', (r) => r.number),
       { key: 'type', header: 'النوع', value: (r) => contractTypeLabel(contractType(r.type)), cell: (r) => <StatusChip status={contractTypeLabel(contractType(r.type))} tone={CONTRACT_TYPE_TONE[contractType(r.type)]} size="sm" /> },
-      { key: 'unit_name', header: 'الوحدة', value: (r) => r.unit_name ?? '', cell: (r) => r.unit_name ?? <span className="text-fg-3">—</span> },
+      { key: 'unit_name', header: 'الوحدة', compare: byUnit((r: ApiBuildingStatementContract) => r.unit_name), value: (r) => r.unit_name ?? '', cell: (r) => r.unit_name ?? <span className="text-fg-3">—</span> },
       { key: 'client_name', header: 'العميل', value: (r) => r.client_name ?? '', cell: (r) => r.client_name ?? <span className="text-fg-3">—</span> },
       { key: 'contract_date', header: 'تاريخ التعاقد', value: (r) => r.contract_date ?? '', csv: (r) => (r.contract_date ? fmtDate(r.contract_date) : '—'), cell: (r) => (r.contract_date ? <span className="tabular-nums">{fmtDate(r.contract_date)}</span> : <span className="text-fg-3">—</span>) },
       { key: 'value', header: 'قيمة العقد', align: 'end', cell: (r) => <Money v={r.value} /> },
@@ -472,7 +473,7 @@ function BuildingStatement() {
   const reservationColumns = useMemo<Column<ApiStatementReservation>[]>(
     () => [
       { key: 'client_name', header: 'العميل', value: (r) => r.client_name ?? '', cell: (r) => r.client_name ?? <span className="text-fg-3">—</span> },
-      { key: 'unit_name', header: 'الوحدة', value: (r) => (r.is_building_level ? 'حجز على العقار' : (r.unit_name ?? '')), cell: (r) => (r.is_building_level ? <span className="text-fg-3">حجز على العقار</span> : (r.unit_name ?? '—')) },
+      { key: 'unit_name', header: 'الوحدة', compare: byUnit((r: ApiStatementReservation) => (r.is_building_level ? null : r.unit_name)), value: (r) => (r.is_building_level ? 'حجز على العقار' : (r.unit_name ?? '')), cell: (r) => (r.is_building_level ? <span className="text-fg-3">حجز على العقار</span> : (r.unit_name ?? '—')) },
       { key: 'reservation_date', header: 'تاريخ الحجز', value: (r) => r.reservation_date ?? '', csv: (r) => (r.reservation_date ? fmtDate(r.reservation_date) : '—'), cell: (r) => (r.reservation_date ? <span className="tabular-nums">{fmtDate(r.reservation_date)}</span> : <span className="text-fg-3">—</span>) },
       { key: 'client_phone', header: 'الهاتف', value: (r) => r.client_phone ?? '', cell: (r) => (r.client_phone ? <bdi dir="ltr" className="tabular-nums">{r.client_phone}</bdi> : <span className="text-fg-3">—</span>) },
       { key: 'deposit_paid', header: 'العربون المدفوع', align: 'end', cell: (r) => <Money v={r.deposit_paid} /> },
@@ -631,7 +632,7 @@ function BuildingStatement() {
               caption={`عقود ${building.name}`}
               loading={loading}
               searchPlaceholder="ابحث برقم العقد أو العميل…"
-              initialSort={{ key: 'contract_date', dir: 'desc' }}
+              initialSort={{ key: 'unit_name', dir: 'asc' }}
               footerRow={contractFooter}
               emptyText="لا توجد عقود لهذا العقار."
             />
@@ -645,7 +646,7 @@ function BuildingStatement() {
                 rowKey={(r) => String(r.id)}
                 caption={`حجوزات ${building.name}`}
                 searchable={false}
-                initialSort={{ key: 'reservation_date', dir: 'desc' }}
+                initialSort={{ key: 'unit_name', dir: 'asc' }}
                 emptyText="لا توجد حجوزات."
                 exportName={`حجوزات-${building.name.replace(/\s+/g, '-')}-${REAL_TODAY}`}
               />

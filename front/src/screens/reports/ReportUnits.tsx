@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useData, egp, fmtDate, offersRent, offersSale, UNIT_PURPOSES, UNIT_TYPES, type ContractType, type ISODate, type Unit, type UnitStatus } from '@/lib'
 import { addDays, diffDays, rentForYear, toISO } from '@/lib/domain'
 import { TODAY_ISO } from '@/lib/domain'
+import { byUnit } from '@/lib/units'
 import { Btn, GlassSurface, IconAlert, IconBuilding, IconCalendar, IconCheckCircle, IconLayers, IconUsers, IconWallet, IconXCircle, LiquidTabs, Select, StatusChip, SummaryCard, type Column } from '@/kit'
 import { DonutChart, type DonutTone } from '@/kit/charts'
 import { CONTRACT_TYPE_TONE, RETURNS_KEY, floorLabel, usePersistentList } from '../movement/shared'
@@ -169,7 +170,7 @@ function UnitReportsView({ view }: { view: Exclude<View, 'status'> }) {
   const columns = useMemo<Column<Row>[]>(() => {
     const base: Column<Row>[] = [
       { key: 'buildingName', header: 'المبنى' },
-      { key: 'number', header: 'رقم الوحدة', cell: (r) => <bdi dir="ltr" className="font-semibold tabular-nums text-fg">{r.number}</bdi> },
+      { key: 'number', header: 'رقم الوحدة', compare: byUnit((r: Row) => r.number, (r: Row) => r.buildingName), cell: (r) => <bdi dir="ltr" className="font-semibold tabular-nums text-fg">{r.number}</bdi> },
       { key: 'type', header: 'النوع' },
       { key: 'floor', header: 'الدور', align: 'center', value: (r) => r.floor, csv: (r) => floorLabel(r.floor), cell: (r) => <span className="tabular-nums">{floorLabel(r.floor)}</span> },
       { key: 'area', header: 'المساحة', align: 'center', value: (r) => r.area, cell: (r) => <span className="tabular-nums">{r.area} م²</span> },
@@ -339,7 +340,7 @@ function UnitReportsView({ view }: { view: Exclude<View, 'status'> }) {
 
       <ByBuilding rows={rows} title={viewLabel} />
 
-      <ReportTable rows={rows} columns={columns} rowKey={(r) => r.id} caption={viewLabel} searchPlaceholder="ابحث برقم الوحدة أو المبنى أو العميل…" initialSort={{ key: 'buildingName', dir: 'asc' }} emptyText="لا توجد وحدات مطابقة." />
+      <ReportTable rows={rows} columns={columns} rowKey={(r) => r.id} caption={viewLabel} searchPlaceholder="ابحث برقم الوحدة أو المبنى أو العميل…" initialSort={{ key: 'number', dir: 'asc' }} emptyText="لا توجد وحدات مطابقة." />
       <ReportActions title={viewLabel} fileName={viewLabel.replace(/\s+/g, '-')} columns={columns} rows={rows} shareText={view === 'rented' ? `${rows.length} وحدة مؤجرة بإيجار شهري ${egp(total)}` : `${rows.length} وحدة بقيمة ${egp(view === 'sold' || view === 'returned' ? total : saleTotal)}`} />
     </>
   )
@@ -496,7 +497,7 @@ function UnitStatusView() {
   const columns = useMemo<Column<ApiUnitStatusRow>[]>(
     () => [
       { key: 'building_name', header: 'المبنى', value: (r) => r.building_name ?? '', cell: (r) => r.building_name ?? '—' },
-      { key: 'name', header: 'رقم الوحدة', cell: (r) => <bdi dir="ltr" className="font-semibold tabular-nums text-fg">{r.name}</bdi> },
+      { key: 'name', header: 'رقم الوحدة', compare: byUnit((r: ApiUnitStatusRow) => r.name, (r: ApiUnitStatusRow) => r.building_name), cell: (r) => <bdi dir="ltr" className="font-semibold tabular-nums text-fg">{r.name}</bdi> },
       { key: 'type_label', header: 'النوع', value: (r) => r.type_label ?? r.type, cell: (r) => r.type_label ?? r.type },
       {
         key: 'floor',
@@ -648,7 +649,7 @@ function UnitStatusView() {
         caption="الوحدات وحالتها"
         loading={loading}
         searchPlaceholder="ابحث برقم الوحدة أو المبنى أو النوع…"
-        initialSort={{ key: 'building_name', dir: 'asc' }}
+        initialSort={{ key: 'name', dir: 'asc' }}
         emptyText="لا توجد وحدات مطابقة."
       />
       {counts && counts.total > 0 && (

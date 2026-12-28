@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useData, egp, fmtDate, newId, type ISODate, type Maintenance as MaintenanceRecord, type MaintenanceStatus, type MaintenanceType } from '@/lib'
 import { TODAY_ISO } from '@/lib/domain'
+import { byUnit } from '@/lib/units'
 import {
   Btn,
   Combobox,
@@ -147,7 +148,7 @@ export default function Maintenance() {
     () => [
       { key: 'id', header: 'رقم الطلب', value: (m) => m.id.toUpperCase(), cell: (m) => <span className="tabular-nums text-fg-2">{m.id.toUpperCase()}</span> },
       { key: 'buildingName', header: 'المبنى' },
-      { key: 'unitLabel', header: 'الوحدة' },
+      { key: 'unitLabel', header: 'الوحدة', compare: byUnit((m: Row) => (m.unitId ? m.unitLabel : null), (m: Row) => m.buildingName) },
       { key: 'type', header: 'النوع', value: (m) => TYPE_LABEL[m.type] ?? m.type },
       { key: 'description', header: 'الوصف', cell: (m) => <span className="line-clamp-1 max-w-[18rem]" title={m.description}>{m.description}</span> },
       { key: 'requestDate', header: 'تاريخ الطلب', cell: (m) => <span className="tabular-nums">{fmtDate(m.requestDate)}</span> },
@@ -174,7 +175,7 @@ export default function Maintenance() {
         }
         searchPlaceholder="ابحث بالمبنى أو الوصف أو المسؤول…"
         exportName="طلبات-الصيانة"
-        initialSort={{ key: 'requestDate', dir: 'desc' }}
+        initialSort={{ key: 'unitLabel', dir: 'asc' }}
         emptyText="لا توجد طلبات صيانة."
       />
 

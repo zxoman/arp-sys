@@ -270,6 +270,11 @@ must stay easy to change and be listed in `docs/DEFAULTS.md`.
 
 ## API conventions
 - Success: `{ "data": ..., "meta": ... }`. Lists paginate with `page`, `per_page`, `sort`, `filter[...]`, `search`.
+- **Default order is «by unit»** on every list/report that shows a unit: building first, then the unit number
+  naturally (2 before 10 before 101), rows without a unit (building-level reservations) last. `App\Support\Sort\UnitOrder`
+  builds that ordering (portable `+ 0` natural key for MySQL/MariaDB/SQLite); `sort=unit` asks for it explicitly and
+  `dir=desc` reverses it. Used by units, contracts, reservations, receipts, installments/down-payments and the reports
+  (installments summary, due-overdue, customer/building statements, daily collection, unit status).
 - Business-rule violation: 422 `{ "code": "unit.already_reserved", "message": "<translated>" }`.
 - Locale from `Accept-Language` (ar default, en secondary). All messages translatable.
 - Code, tables, columns, and enum values are in English; user-facing text is in Arabic.

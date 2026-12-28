@@ -8,6 +8,7 @@ use App\Models\Building;
 use App\Models\Contract;
 use App\Models\Reservation;
 use App\Models\Unit;
+use App\Support\Sort\UnitOrder;
 use Carbon\Carbon;
 
 /**
@@ -37,19 +38,26 @@ class BuildingStatementService extends BaseReportService
             ->whereIn('contracts.status', [ContractStatus::ACTIVE->value, ContractStatus::CANCELLED->value])
             ->whereDate('contract_date', '>=', $fromDate)
             ->whereDate('contract_date', '<=', $toDate)
-            ->with(['client', 'unit.floor', 'installments', 'reservation.payments', 'downPayments'])
-            ->orderByDesc('contract_date')
-            ->orderByDesc('id')
-            ->get();
+            ->with(['client', 'unit.floor', 'installments', 'reservation.payments', 'downPayments']);
+        UnitOrder::apply(
+            $contracts,
+            '(select b.name from buildings b join units u on u.building_id = b.id where u.id = contracts.unit_id)',
+            '(select u.name from units u where u.id = contracts.unit_id)'
+        );
+        $contracts = $contracts->orderByDesc('contract_date')->orderByDesc('id')->get();
 
         // `building_id` is stored on every reservation, including a building-level one (no unit).
         $reservations = Reservation::query()
             ->where('building_id', $buildingId)
             ->whereDate('reservation_date', '>=', $fromDate)
             ->whereDate('reservation_date', '<=', $toDate)
-            ->with(['client', 'unit'])
-            ->orderByDesc('reservation_date')
-            ->get();
+            ->with(['client', 'unit']);
+        UnitOrder::apply(
+            $reservations,
+            '(select b.name from buildings b where b.id = reservations.building_id)',
+            '(select u.name from units u where u.id = reservations.unit_id)'
+        );
+        $reservations = $reservations->orderByDesc('reservation_date')->get();
 
         $payments = $this->paymentsQuery($fromDate, $toDate, ['building_id' => $buildingId])->get();
         $cancelledPayments = $this->cancelledPaymentsQuery($fromDate, $toDate, ['building_id' => $buildingId])->get();

@@ -14,6 +14,7 @@ use App\Models\Reservation;
 use App\Models\ReservationPayment;
 use App\Services\Reservations\ReservationPaymentService;
 use App\Services\Reservations\ReservationService;
+use App\Support\Sort\UnitOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -48,9 +49,22 @@ class ReservationsController extends Controller
             });
         }
 
+        // Default order (and «الوحدة»): building first, then the unit number naturally. A
+        // building-level reservation has no unit, so it sorts under its building name.
         $sortable = ['id', 'reservation_date', 'status', 'created_at'];
-        $sort = (string) request('sort', 'created_at');
-        $query->orderBy(in_array($sort, $sortable, true) ? $sort : 'created_at', request('dir') === 'asc' ? 'asc' : 'desc');
+        $sort = (string) request('sort', 'unit');
+        $dir = request('dir') === 'desc' ? 'desc' : 'asc';
+        if ($sort === 'unit' || ! in_array($sort, $sortable, true)) {
+            UnitOrder::apply(
+                $query,
+                'coalesce((select b.name from buildings b join units u on u.building_id = b.id where u.id = reservations.unit_id), (select b.name from buildings b where b.id = reservations.building_id))',
+                '(select u.name from units u where u.id = reservations.unit_id)',
+                $dir
+            );
+            $query->orderBy('reservations.id');
+        } else {
+            $query->orderBy($sort, $dir);
+        }
 
         $perPage = max(1, min((int) request('per_page', 15), 100));
         $reservations = $query->paginate($perPage)->withQueryString();

@@ -148,7 +148,8 @@ export default function Units() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
-  const [sort, setSort] = useState<SortState>(null)
+  // Default order: by unit (building first, then the unit number — the API's `name` sort).
+  const [sort, setSort] = useState<SortState>({ key: 'name', dir: 'asc' })
   const [page, setPage] = useState(0)
   const [reloadKey, setReloadKey] = useState(0)
 
@@ -392,7 +393,7 @@ export default function Units() {
         toast.success('تمت إضافة الوحدة', `«${created.name}» — ${codeOf(`u-${created.id}`)}`)
         setSearchInput('')
         setSearch('')
-        setSort(null)
+        setSort({ key: 'name', dir: 'asc' })
         setPage(0)
       }
       setMode(null)

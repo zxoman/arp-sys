@@ -5,6 +5,7 @@ namespace App\Services\Reports;
 use App\Models\Client;
 use App\Models\Contract;
 use App\Models\Reservation;
+use App\Support\Sort\UnitOrder;
 
 class CustomerStatementService extends BaseReportService
 {
@@ -20,11 +21,15 @@ class CustomerStatementService extends BaseReportService
             ->get();
 
         // Contracts
-        $contracts = Contract::where('client_id', $clientId)
+        $contractsQuery = Contract::where('client_id', $clientId)
             ->whereBetween('contract_date', [$fromDate, $toDate])
-            ->with('unit.building', 'installments')
-            ->orderBy('contract_date')
-            ->get();
+            ->with('unit.building', 'installments');
+        UnitOrder::apply(
+            $contractsQuery,
+            '(select b.name from buildings b join units u on u.building_id = b.id where u.id = contracts.unit_id)',
+            '(select u.name from units u where u.id = contracts.unit_id)'
+        );
+        $contracts = $contractsQuery->orderBy('contract_date')->get();
 
         // All payments for this client (the filters are applied inside every union branch).
         $payments = $this->paymentsQuery($fromDate, $toDate, ['client_id' => $clientId])->get();

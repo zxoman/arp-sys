@@ -8,6 +8,7 @@ use App\Http\Requests\Units\UpdateUnitRequest;
 use App\Http\Resources\Units\UnitResource;
 use App\Models\Unit;
 use App\Services\Units\UnitService;
+use App\Support\Sort\UnitOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -53,9 +54,16 @@ class UnitsController extends Controller
             }
         }
 
-        $sortable = ['id', 'name', 'type', 'activity', 'purpose', 'area', 'price_per_meter', 'sale_price', 'status', 'created_at'];
-        $sort = (string) request('sort', 'created_at');
-        $query->orderBy(in_array($sort, $sortable, true) ? $sort : 'created_at', request('dir') === 'asc' ? 'asc' : 'desc');
+        // Default order (and «الوحدة»): building first, then the unit number naturally.
+        $sortable = ['id', 'type', 'activity', 'purpose', 'area', 'price_per_meter', 'sale_price', 'status', 'created_at'];
+        $sort = (string) request('sort', 'unit');
+        $dir = request('dir') === 'desc' ? 'desc' : 'asc';
+        if (in_array($sort, ['unit', 'name'], true) || ! in_array($sort, $sortable, true)) {
+            UnitOrder::apply($query, '(select b.name from buildings b where b.id = units.building_id)', 'units.name', $dir);
+            $query->orderBy('units.id');
+        } else {
+            $query->orderBy($sort, $dir);
+        }
 
         $perPage = max(1, min((int) request('per_page', 15), 100));
         $units = $query->paginate($perPage)->withQueryString();

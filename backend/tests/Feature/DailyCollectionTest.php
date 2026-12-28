@@ -262,38 +262,40 @@ class DailyCollectionTest extends TestCase
             ['date' => '2026-02-10', 'amount' => 3000, 'lines' => 1],
         ], $data['by_day']);
 
-        // Newest first.
+        // By unit first (101 before 102), newest payment first inside a unit.
         $payments = $data['payments'];
         $this->assertCount(4, $payments);
-        $this->assertSame('2026-02-10', $payments[0]['paid_at']);
-        $this->assertSame('reservation', $payments[0]['payment_type']);
-
-        $this->assertSame('2026-02-05', $payments[1]['paid_at']);
-        $this->assertSame('installment', $payments[1]['payment_type']);
-        $this->assertSame($february->number, $payments[1]['receipt_number']);
-        $this->assertSame($contract->number, $payments[1]['contract_number']);
-        $this->assertSame('sale', $payments[1]['contract_type']);
-        $this->assertSame(2, $payments[1]['sequence_number']);
-        $this->assertSame($client->name, $payments[1]['client_name']);
-        $this->assertSame('101', $payments[1]['unit_name']);
-        $this->assertSame($this->building->name, $payments[1]['building_name']);
-        $this->assertSame('bank_transfer', $payments[1]['method']);
+        $this->assertSame('2026-02-05', $payments[0]['paid_at']);
+        $this->assertSame('installment', $payments[0]['payment_type']);
+        $this->assertSame($february->number, $payments[0]['receipt_number']);
+        $this->assertSame($contract->number, $payments[0]['contract_number']);
+        $this->assertSame('sale', $payments[0]['contract_type']);
+        $this->assertSame(2, $payments[0]['sequence_number']);
+        $this->assertSame($client->name, $payments[0]['client_name']);
+        $this->assertSame('101', $payments[0]['unit_name']);
+        $this->assertSame($this->building->name, $payments[0]['building_name']);
+        $this->assertSame('bank_transfer', $payments[0]['method']);
 
         // Each January line has its own receipt: the installment one and the down-payment one.
+        $this->assertSame('2026-01-05', $payments[1]['paid_at']);
         $this->assertSame('2026-01-05', $payments[2]['paid_at']);
-        $this->assertSame('2026-01-05', $payments[3]['paid_at']);
-        $receiptNumbers = [$payments[2]['receipt_number'], $payments[3]['receipt_number']];
+        $receiptNumbers = [$payments[1]['receipt_number'], $payments[2]['receipt_number']];
         sort($receiptNumbers);
         $expected = [$januaryInstallment->number, $januaryDeposit->number];
         sort($expected);
         $this->assertSame($expected, $receiptNumbers);
         $this->assertNotSame($januaryInstallment->number, $januaryDeposit->number);
-        $types = [$payments[2]['payment_type'], $payments[3]['payment_type']];
+        $types = [$payments[1]['payment_type'], $payments[2]['payment_type']];
         sort($types);
         $this->assertSame(['down_payment', 'installment'], $types);
 
-        $downPayment = $payments[2]['payment_type'] === 'down_payment' ? $payments[2] : $payments[3];
-        $installmentLine = $payments[2]['payment_type'] === 'installment' ? $payments[2] : $payments[3];
+        // The reservation on unit 102, paid on 2026-02-10, comes after unit 101.
+        $this->assertSame('2026-02-10', $payments[3]['paid_at']);
+        $this->assertSame('reservation', $payments[3]['payment_type']);
+        $this->assertSame('102', $payments[3]['unit_name']);
+
+        $downPayment = $payments[1]['payment_type'] === 'down_payment' ? $payments[1] : $payments[2];
+        $installmentLine = $payments[1]['payment_type'] === 'installment' ? $payments[1] : $payments[2];
         $this->assertNull($downPayment['sequence_number']);
         $this->assertSame(1, $installmentLine['sequence_number']);
         $this->assertSame(10000.0, (float) $installmentLine['amount']);

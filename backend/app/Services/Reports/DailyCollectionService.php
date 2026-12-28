@@ -3,7 +3,9 @@
 namespace App\Services\Reports;
 
 use App\Enums\PaymentMethod;
+use App\Support\Sort\UnitOrder;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * «التحصيل اليومي»: every valid payment of a period with what it paid, who paid it and how — plus
@@ -17,13 +19,14 @@ class DailyCollectionService extends BaseReportService
     {
         $filters = ['building_id' => $buildingId];
 
-        $payments = $this->paymentsQuery($fromDate, $toDate, $filters)
-            ->orderByDesc('paid_at')
-            ->orderByDesc('id')
-            ->get();
-        $cancelledPayments = $this->cancelledPaymentsQuery($fromDate, $toDate, $filters)
-            ->orderByDesc('cancelled_at')
-            ->get();
+        // Default order: by unit (building first, then the unit number), newest payment first. The
+        // union is wrapped in a derived table so the natural-order expressions work on SQLite too.
+        $paymentsQuery = DB::query()->fromSub($this->paymentsQuery($fromDate, $toDate, $filters), 'p');
+        UnitOrder::apply($paymentsQuery, 'p.building_name', 'p.unit_name');
+        $payments = $paymentsQuery->orderByDesc('p.paid_at')->orderByDesc('p.id')->get();
+        $cancelledQuery = DB::query()->fromSub($this->cancelledPaymentsQuery($fromDate, $toDate, $filters), 'p');
+        UnitOrder::apply($cancelledQuery, 'p.building_name', 'p.unit_name');
+        $cancelledPayments = $cancelledQuery->orderByDesc('p.cancelled_at')->get();
 
         $byType = [
             'reservation' => ['type' => 'reservation', 'amount' => 0.0, 'lines' => 0],

@@ -102,6 +102,7 @@ const SORT_FIELDS: Record<string, string> = {
   value: 'total_price',
   status: 'status',
   date: 'contract_date',
+  unit: 'unit',
 }
 
 /** Debounce of the search box before it hits the API. */
@@ -371,7 +372,8 @@ export default function Contracts() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('الكل')
-  const [sort, setSort] = useState<SortState>({ key: 'date', dir: 'desc' })
+  // Default order: by unit (building first, then the unit number).
+  const [sort, setSort] = useState<SortState>({ key: 'unit', dir: 'asc' })
   const [page, setPage] = useState(0)
   const [reloadKey, setReloadKey] = useState(0)
   const [postingId, setPostingId] = useState<number | null>(null)
@@ -514,7 +516,6 @@ export default function Contracts() {
       {
         key: 'unit',
         header: 'الوحدة',
-        sortable: false,
         value: (c) => `${c.building_name ?? ''} — ${c.unit_name ?? ''}`,
         cell: (c) => `${c.building_name ?? '—'} — ${c.unit_name ?? '—'}`,
       },

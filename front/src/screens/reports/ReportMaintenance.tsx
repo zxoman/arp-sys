@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useData, egp, fmtDate, type ISODate, type Maintenance, type MaintenanceStatus, type MaintenanceType } from '@/lib'
 import { TODAY_ISO } from '@/lib/domain'
+import { byUnit } from '@/lib/units'
 import { DatePicker, IconAlert, IconCheckCircle, IconWallet, IconWrench, Select, StatusChip, SummaryCard, type Column } from '@/kit'
 import { BarChart, DonutChart } from '@/kit/charts'
 import { ChartCard, KpiGrid, ReportActions, ReportFilterBar, ReportTable, inRange } from './shared'
@@ -54,7 +55,7 @@ export default function ReportMaintenance() {
     () => [
       { key: 'id', header: 'رقم الطلب', value: (m) => m.id.toUpperCase(), cell: (m) => <span className="tabular-nums text-fg-2">{m.id.toUpperCase()}</span> },
       { key: 'buildingName', header: 'المبنى' },
-      { key: 'unitNumber', header: 'الوحدة' },
+      { key: 'unitNumber', header: 'الوحدة', compare: byUnit((m: Row) => (m.unitId ? m.unitNumber : null), (m: Row) => m.buildingName) },
       { key: 'type', header: 'النوع' },
       { key: 'description', header: 'الوصف', cell: (m) => <span className="line-clamp-1 max-w-[16rem]" title={m.description}>{m.description}</span> },
       { key: 'requestDate', header: 'تاريخ الطلب', cell: (m) => <span className="tabular-nums">{fmtDate(m.requestDate)}</span> },
@@ -99,7 +100,7 @@ export default function ReportMaintenance() {
           <DonutChart label="طلبات الصيانة حسب الحالة" centerLabel="طلب" data={byStatus} />
         </ChartCard>
       </div>
-      <ReportTable rows={rows} columns={columns} rowKey={(m) => m.id} caption="تقرير الصيانة" searchPlaceholder="ابحث بالمبنى أو الوصف أو المسؤول…" initialSort={{ key: 'requestDate', dir: 'desc' }} emptyText="لا توجد طلبات مطابقة." />
+      <ReportTable rows={rows} columns={columns} rowKey={(m) => m.id} caption="تقرير الصيانة" searchPlaceholder="ابحث بالمبنى أو الوصف أو المسؤول…" initialSort={{ key: 'unitNumber', dir: 'asc' }} emptyText="لا توجد طلبات مطابقة." />
       <ReportActions title="تقرير الصيانة" fileName="تقرير-الصيانة" columns={columns} rows={rows} shareText={`${rows.length} طلب · تقديري ${egp(k.est)} · فعلي ${egp(k.act)}`} />
     </div>
   )

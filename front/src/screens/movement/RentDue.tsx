@@ -63,7 +63,7 @@ const TYPE_FILTERS: readonly TypeFilter[] = ['الكل', 'بيع', 'إيجار']
 const TYPE_TO_API = { بيع: 'sale', إيجار: 'rent' } as const
 
 type SortState = { key: string; dir: 'asc' | 'desc' } | null
-const SORT_FIELDS = new Set(['contract_number', 'due_date', 'amount', 'paid_amount', 'remaining', 'sequence_number'])
+const SORT_FIELDS = new Set(['contract_number', 'due_date', 'amount', 'paid_amount', 'remaining', 'sequence_number', 'unit'])
 
 const SEARCH_DELAY_MS = 300
 
@@ -94,7 +94,8 @@ export default function RentDue() {
   const [filter, setFilter] = useState<Filter>('الكل')
   const [day, setDay] = useState<ISODate | null>(null)
   const [month, setMonth] = useState<ISODate>(() => `${TODAY_ISO.slice(0, 7)}-01`)
-  const [sort, setSort] = useState<SortState>({ key: 'due_date', dir: 'asc' })
+  // Default order: by unit (building first, then the unit number).
+  const [sort, setSort] = useState<SortState>({ key: 'unit', dir: 'asc' })
   const [page, setPage] = useState(0)
   const [reloadKey, setReloadKey] = useState(0)
   const reload = () => setReloadKey((k) => k + 1)
@@ -211,7 +212,7 @@ export default function RentDue() {
         ),
       },
       { key: 'client_name', header: 'العميل', sortable: false, cell: (r) => r.client_name || '—' },
-      { key: 'unit', header: 'الوحدة', sortable: false, cell: unitLabel, searchable: false },
+      { key: 'unit', header: 'الوحدة', value: unitLabel, cell: unitLabel, searchable: false },
       {
         key: 'sequence_number',
         header: 'رقم القسط',
@@ -384,7 +385,7 @@ export default function RentDue() {
             loading={loading}
             searchPlaceholder="ابحث برقم العقد أو العميل أو الوحدة…"
             exportName={tab === 'الأقساط' ? 'الأقساط-المستحقة' : 'المقدمات-المستحقة'}
-            initialSort={{ key: 'due_date', dir: 'asc' }}
+            initialSort={{ key: 'unit', dir: 'asc' }}
             serverSearch={{ value: searchInput, onChange: setSearchInput }}
             serverSort={{ value: sort, onChange: (s) => { setSort(s); setPage(0) } }}
             serverPagination={{ page, pageCount: meta.last_page, total: meta.total, from: meta.from ?? 0, to: meta.to ?? 0, onChange: setPage }}
