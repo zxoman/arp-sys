@@ -139,6 +139,12 @@ class ReportsController extends Controller
     {
         $this->authorize('reports.sales');
 
+        $request->validate([
+            'from_date' => ['nullable', 'date'],
+            // Only compared when a start is given: «إلى تاريخ» alone is a valid open-ended period.
+            'to_date' => array_filter(['nullable', 'date', $request->filled('from_date') ? 'after_or_equal:from_date' : null]),
+        ]);
+
         $type = in_array($request->query('type'), ['sale', 'rent'], true) ? $request->query('type') : null;
         $status = in_array($request->query('status'), ['active', 'cancelled'], true) ? $request->query('status') : null;
 
@@ -147,6 +153,8 @@ class ReportsController extends Controller
             $request->filled('building_id') ? (int) $request->query('building_id') : null,
             $request->filled('client_id') ? (int) $request->query('client_id') : null,
             $status,
+            $request->query('from_date'),
+            $request->query('to_date'),
         ));
     }
 

@@ -20,6 +20,8 @@ class InstallmentsSummaryService extends BaseReportService
     /**
      * @param  string|null  $type  `sale` / `rent`; null = both
      * @param  string|null  $status  `active` / `cancelled`; null = both (drafts are never listed)
+     * @param  string|null  $fromDate  contract date from (inclusive); null = no lower bound
+     * @param  string|null  $toDate  contract date to (inclusive); null = no upper bound
      * @return array{data: array<int, array<string, mixed>>, meta: array<string, mixed>}
      */
     public function generate(
@@ -27,6 +29,8 @@ class InstallmentsSummaryService extends BaseReportService
         ?int $buildingId = null,
         ?int $clientId = null,
         ?string $status = null,
+        ?string $fromDate = null,
+        ?string $toDate = null,
     ): array {
         $today = Carbon::today();
 
@@ -35,7 +39,10 @@ class InstallmentsSummaryService extends BaseReportService
             ->whereIn('contracts.status', [ContractStatus::ACTIVE->value, ContractStatus::CANCELLED->value])
             ->when($buildingId, fn (Builder $q) => $q->whereHas('unit', fn (Builder $u) => $u->where('building_id', $buildingId)))
             ->when($clientId, fn (Builder $q) => $q->where('contracts.client_id', $clientId))
-            ->when($status, fn (Builder $q) => $q->where('contracts.status', $status));
+            ->when($status, fn (Builder $q) => $q->where('contracts.status', $status))
+            // Period = contracts signed in it, the same meaning as the statements' date range.
+            ->when($fromDate, fn (Builder $q) => $q->whereDate('contracts.contract_date', '>=', $fromDate))
+            ->when($toDate, fn (Builder $q) => $q->whereDate('contracts.contract_date', '<=', $toDate));
 
         // The type chips are counted before the type filter, like the contracts and collection pages.
         $counts = (clone $scope)->toBase()

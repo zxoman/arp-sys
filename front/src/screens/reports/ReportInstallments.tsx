@@ -247,6 +247,9 @@ function SummaryView() {
   const [buildingId, setBuildingId] = useState('')
   const [clientId, setClientId] = useState<string | null>(null)
   const [status, setStatus] = useState('')
+  // «من / إلى تاريخ»: contracts signed in the picked period (empty = no bound).
+  const [from, setFrom] = useState<ISODate | null>(null)
+  const [to, setTo] = useState<ISODate | null>(null)
 
   // ── Filter options (server) ──────────────────────────────────────────────
   const [buildingOptions, setBuildingOptions] = useState<{ value: string; label: string }[]>([])
@@ -282,6 +285,8 @@ function SummaryView() {
       buildingId: buildingId || undefined,
       clientId: clientId ?? undefined,
       status: status ? STATUS_TO_API[status] : undefined,
+      from,
+      to,
     })
       .then((result) => {
         if (!alive) return
@@ -304,7 +309,7 @@ function SummaryView() {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, buildingId, clientId, status, reloadKey])
+  }, [kind, buildingId, clientId, status, from, to, reloadKey])
 
   const k = useMemo(() => {
     const sum = (f: (r: SummaryRow) => number) => rows.reduce((s, r) => s + f(r), 0)
@@ -472,8 +477,9 @@ function SummaryView() {
     [columns, totals],
   )
 
-  const active = !!(buildingId || clientId || status)
+  const active = !!(buildingId || clientId || status || from || to)
   const label = kind === 'بيع' ? 'عقود البيع' : 'عقود الإيجار'
+  const period = from || to ? `${from ? fmtDate(from) : 'البداية'} — ${to ? fmtDate(to) : 'اليوم'}` : 'كل الفترات'
 
   return (
     <>
@@ -484,10 +490,12 @@ function SummaryView() {
         onChange={(v) => setKind(v === 'عقود البيع' ? 'بيع' : 'إيجار')}
         counts={{ 'عقود البيع': counts.sale, 'عقود الإيجار': counts.rent }}
       />
-      <ReportFilterBar active={active} onReset={() => (setBuildingId(''), setClientId(null), setStatus(''))}>
+      <ReportFilterBar active={active} onReset={() => (setBuildingId(''), setClientId(null), setStatus(''), setFrom(null), setTo(null))}>
         <Select label="المبنى" placeholder="كل المباني" options={buildingOptions} value={buildingId} onChange={(e) => setBuildingId(e.target.value)} />
         <Combobox label={kind === 'بيع' ? 'العميل' : 'المستأجر'} placeholder="الكل" options={clientOptions} value={clientId} onChange={setClientId} clearable />
         <Select label="حالة العقد" placeholder="كل الحالات" options={SUMMARY_STATUS} value={status} onChange={(e) => setStatus(e.target.value)} />
+        <DatePicker label="من تاريخ" value={from} onChange={setFrom} max={to ?? undefined} clearable />
+        <DatePicker label="إلى تاريخ" value={to} onChange={setTo} min={from ?? undefined} clearable />
       </ReportFilterBar>
       {loadError && (
         <div className="flex items-center gap-2 rounded-ctl border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
@@ -533,6 +541,13 @@ function SummaryView() {
         columns={columns}
         rows={rows}
         shareText={`${rows.length} عقد · المحصل ${egp(k.collected)} · المتبقي ${egp(k.remaining)}`}
+        details={[
+          ['النوع', label],
+          ['الفترة', period],
+          ['المبنى', buildingOptions.find((b) => b.value === buildingId)?.label ?? 'كل المباني'],
+          ['العميل', clientOptions.find((c) => c.value === clientId)?.label ?? 'كل العملاء'],
+          ['الحالة', status || 'كل الحالات'],
+        ]}
         totalsRow={printTotals}
       />
     </>

@@ -6,7 +6,7 @@
  * or obtained from the login card via `login()`. Without a token the buildings page shows the login card
  * instead of the table.
  */
-import type { Building, BuildingActivity, BuildingKind } from '@/lib'
+import type { Building, BuildingActivity, BuildingKind, ISODate } from '@/lib'
 
 // In dev the Vite server proxies `/api` to Laravel (see `vite.config.ts`), so requests are
 // same-origin: no CORS preflight and no hard-coded host. A build still points at the API directly
@@ -1603,12 +1603,17 @@ export async function fetchInstallmentsSummary(params: {
   buildingId?: string
   clientId?: string
   status?: 'active' | 'cancelled'
+  /** Contract-date period (inclusive); omitted = no bound. */
+  from?: ISODate | null
+  to?: ISODate | null
 } = {}): Promise<{ rows: ApiInstallmentsSummaryRow[]; counts: InstallmentsSummaryCounts }> {
   const query = new URLSearchParams()
   if (params.type) query.set('type', params.type)
   if (params.buildingId) query.set('building_id', params.buildingId)
   if (params.clientId) query.set('client_id', params.clientId)
   if (params.status) query.set('status', params.status)
+  if (params.from) query.set('from_date', params.from)
+  if (params.to) query.set('to_date', params.to)
 
   const res = await request<ApiInstallmentsSummaryRow[], { total: number; counts: InstallmentsSummaryCounts }>(
     `/admin/reports/installments-summary${query.size ? `?${query}` : ''}`,
@@ -2018,26 +2023,29 @@ export async function fetchAllUnits(buildingId: number): Promise<ApiUnit[]> {
   return fetchAllPages((page) => fetchUnits({ page, perPage: 100, buildingId }))
 }
 
+/** The optional «من / إلى تاريخ» period of the two statements; empty = the whole history. */
+export type StatementPeriod = { from?: ISODate | null; to?: ISODate | null }
+
 /**
- * `GET /admin/reports/building-statement` — one building. The screen has no period of its own, so
- * it asks for the whole history and lets the server roll the money up.
+ * `GET /admin/reports/building-statement` — one building. Contracts, reservations and collections
+ * are limited to the picked period; an empty bound means the whole history.
  */
-export async function fetchBuildingStatement(buildingId: string): Promise<ApiBuildingStatement> {
+export async function fetchBuildingStatement(buildingId: string, period: StatementPeriod = {}): Promise<ApiBuildingStatement> {
   const query = new URLSearchParams({
     building_id: buildingId,
-    from_date: STATEMENT_ALL_TIME_FROM,
-    to_date: STATEMENT_ALL_TIME_TO,
+    from_date: period.from || STATEMENT_ALL_TIME_FROM,
+    to_date: period.to || STATEMENT_ALL_TIME_TO,
   })
   const res = await request<ApiBuildingStatement>(`/admin/reports/building-statement?${query}`)
   return res.data
 }
 
 /** `GET /admin/reports/unit-statement` — one unit: history, current contract schedule, totals. */
-export async function fetchUnitStatement(unitId: string): Promise<ApiUnitStatement> {
+export async function fetchUnitStatement(unitId: string, period: StatementPeriod = {}): Promise<ApiUnitStatement> {
   const query = new URLSearchParams({
     unit_id: unitId,
-    from_date: STATEMENT_ALL_TIME_FROM,
-    to_date: STATEMENT_ALL_TIME_TO,
+    from_date: period.from || STATEMENT_ALL_TIME_FROM,
+    to_date: period.to || STATEMENT_ALL_TIME_TO,
   })
   const res = await request<ApiUnitStatement>(`/admin/reports/unit-statement?${query}`)
   return res.data

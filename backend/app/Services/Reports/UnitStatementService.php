@@ -13,9 +13,8 @@ use App\Models\Unit;
 use Carbon\Carbon;
 
 /**
- * «كشف وحدة»: one unit — its data, the reservations and contracts it went through (whole history,
- * the screen has no period of its own), the schedule of the current contract, and the money rollup
- * of the active contract. Read-only.
+ * «كشف وحدة»: one unit — its data, the reservations and contracts it went through in the period,
+ * the schedule of the current contract, and the money rollup of the active contract. Read-only.
  */
 class UnitStatementService extends BaseReportService
 {
@@ -29,6 +28,8 @@ class UnitStatementService extends BaseReportService
         $contracts = Contract::query()
             ->where('unit_id', $unitId)
             ->whereIn('contracts.status', [ContractStatus::ACTIVE->value, ContractStatus::CANCELLED->value])
+            ->whereDate('contract_date', '>=', $fromDate)
+            ->whereDate('contract_date', '<=', $toDate)
             ->with(['client', 'installments.payments', 'reservation.payments', 'downPayments'])
             ->orderBy('contract_date')
             ->orderBy('id')
@@ -36,6 +37,8 @@ class UnitStatementService extends BaseReportService
 
         $reservations = Reservation::query()
             ->where('unit_id', $unitId)
+            ->whereDate('reservation_date', '>=', $fromDate)
+            ->whereDate('reservation_date', '<=', $toDate)
             ->with('client')
             ->orderBy('reservation_date')
             ->orderBy('id')

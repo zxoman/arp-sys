@@ -325,4 +325,42 @@ class InstallmentsSummaryTest extends TestCase
             ->getJson('/api/v1/admin/reports/installments-summary')
             ->assertStatus(403);
     }
+
+    public function test_the_summary_can_be_limited_to_a_contract_date_period(): void
+    {
+        $old = $this->saleContract([['due_date' => '2025-07-01', 'amount' => 15000]]);
+        $old->update(['contract_date' => '2025-06-01']);
+        $current = $this->saleContract([['due_date' => '2026-03-01', 'amount' => 15000]]);
+
+        $all = $this->withHeaders($this->headers())
+            ->getJson('/api/v1/admin/reports/installments-summary?type=sale')
+            ->assertOk()
+            ->json('data');
+        $this->assertCount(2, $all);
+
+        $in2026 = $this->withHeaders($this->headers())
+            ->getJson('/api/v1/admin/reports/installments-summary?type=sale&from_date=2026-01-01&to_date=2026-12-31')
+            ->assertOk();
+        $in2026->assertJsonCount(1, 'data');
+        $this->assertSame($current->id, (int) $in2026->json('data.0.id'));
+        $this->assertSame(1, $in2026->json('meta.counts.sale'));
+
+        // Only «من تاريخ»: everything from then on; only «إلى تاريخ»: everything up to it.
+        $fromOnly = $this->withHeaders($this->headers())
+            ->getJson('/api/v1/admin/reports/installments-summary?type=sale&from_date=2026-01-01')
+            ->assertOk()
+            ->json('data');
+        $this->assertSame([$current->id], array_map('intval', array_column($fromOnly, 'id')));
+
+        $toOnly = $this->withHeaders($this->headers())
+            ->getJson('/api/v1/admin/reports/installments-summary?type=sale&to_date=2025-12-31')
+            ->assertOk()
+            ->json('data');
+        $this->assertSame([$old->id], array_map('intval', array_column($toOnly, 'id')));
+
+        // A reversed range is rejected.
+        $this->withHeaders($this->headers())
+            ->getJson('/api/v1/admin/reports/installments-summary?from_date=2026-12-31&to_date=2026-01-01')
+            ->assertStatus(422);
+    }
 }

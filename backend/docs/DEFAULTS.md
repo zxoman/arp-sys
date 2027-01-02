@@ -205,12 +205,14 @@ Rule: if a real business rule is missing from the BRIEF, ask — do not add it h
     payment has no unit and lands on the building alone.
   - `counts.closed` = units that are `available` but flagged `is_sellable = false` («غير قابلة للبيع»); a unit that
     is sold/rented/reserved is counted under that status even when the flag is set.
-  - Unit statement: whole history of the unit's reservations and contracts, `current_contract` = the active contract,
+  - Unit statement: the unit's reservations and contracts in the period (`from_date`/`to_date` filter
+    `contract_date` and `reservation_date`), `current_contract` = the active contract,
     `current_reservation` = the active reservation, and the current contract's `installments[]` carry `is_cancelled`,
     `is_overdue` and `paid_at` (the latest valid, non-cancelled, non-deleted payment date). `totals.deposit_paid` is
     the still-open reservation's deposit only — a converted deposit is already inside the contract's paid down payment.
-  - The screens have no date pickers (like the prototype), so the front-end asks for the whole history
-    (`1900-01-01` … `2100-12-31`) and the server rolls it up.
+  - Both statement screens have «من تاريخ / إلى تاريخ» pickers: an empty bound is sent as the whole history
+    (`1900-01-01` … `2100-12-31`). The installments summary accepts optional `from_date`/`to_date` too and
+    limits rows to contracts signed in that period (same meaning as the statements).
   - The shared `paymentsQuery` / `cancelledPaymentsQuery` apply their filters **inside every union branch**
     (`withPaymentFilters()` + `PAYMENT_FILTER_COLUMNS`) — a `where` after `unionAll()` only narrows the first select —
     and `paymentsQuery` returns `status = valid`, non-deleted rows only.

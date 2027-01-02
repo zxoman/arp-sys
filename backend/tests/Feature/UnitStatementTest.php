@@ -115,10 +115,10 @@ class UnitStatementTest extends TestCase
     }
 
     /** @return array<string, mixed> */
-    private function statement(): array
+    private function statement(string $from = '1900-01-01', string $to = '2100-12-31'): array
     {
         return $this->withHeaders($this->headers())
-            ->getJson("/api/v1/admin/reports/unit-statement?unit_id={$this->unit->id}&from_date=1900-01-01&to_date=2100-12-31")
+            ->getJson("/api/v1/admin/reports/unit-statement?unit_id={$this->unit->id}&from_date={$from}&to_date={$to}")
             ->assertOk()
             ->json('data');
     }
@@ -284,5 +284,38 @@ class UnitStatementTest extends TestCase
         $this->assertSame(0.0, (float) $row['paid_amount']);
         $this->assertSame(0.0, (float) $data['totals']['paid']);
         $this->assertSame(30000.0, (float) $data['totals']['remaining']);
+    }
+
+    public function test_the_statement_is_limited_to_the_period(): void
+    {
+        $contract = $this->contract([
+            'type' => 'sale',
+            'client_id' => $this->client()->id,
+            'unit_id' => $this->unit->id,
+            'contract_date' => '2025-06-01',
+            'total_price' => 50000,
+            'agreed_down_payment' => 10000,
+            'schedule' => [['due_date' => '2025-07-01', 'amount' => 40000]],
+        ]);
+        $this->withHeaders($this->headers())->postJson('/api/v1/admin/reservations', [
+            'client_id' => $this->client()->id,
+            'unit_id' => $this->unit->id,
+            'reservation_date' => '2026-01-10',
+        ])->assertStatus(201);
+
+        // The contract and the reservation are both outside a 2026 period … the contract is, the
+        // reservation is inside; narrowing to 2025 keeps only the contract.
+        $in2025 = $this->statement('2025-01-01', '2025-12-31');
+        $this->assertSame(['from' => '2025-01-01', 'to' => '2025-12-31'], $in2025['period']);
+        $this->assertCount(1, $in2025['contracts']);
+        $this->assertSame($contract->id, $in2025['current_contract']['id']);
+        $this->assertCount(0, $in2025['reservations']);
+        $this->assertNull($in2025['current_reservation']);
+
+        $in2026 = $this->statement('2026-01-01', '2026-12-31');
+        $this->assertCount(0, $in2026['contracts']);
+        $this->assertNull($in2026['current_contract']);
+        $this->assertCount(1, $in2026['reservations']);
+        $this->assertSame(0.0, (float) $in2026['totals']['sales']);
     }
 }

@@ -5,6 +5,7 @@ import { CONTRACT_TYPE_TONE, contractTypeLabel } from '../movement/shared'
 import {
   Btn,
   Combobox,
+  DatePicker,
   GlassSurface,
   IconAlert,
   IconBuilding,
@@ -20,7 +21,7 @@ import {
 } from '@/kit'
 import { Text, type BadgeTone } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { ChartCard, KpiGrid, ReportActions, ReportTable } from './shared'
+import { ChartCard, KpiGrid, ReportActions, ReportFilterBar, ReportTable } from './shared'
 import type { PrintCell } from '@/kit/print'
 import { byUnit } from '@/lib/units'
 import { serialColumn } from '@/kit/codes'
@@ -44,6 +45,10 @@ import {
 
 /** The screens run on the server's real calendar, not the demo seed's fixed `TODAY_ISO`. */
 const REAL_TODAY: ISODate = toISO(new Date())
+
+/** «من — إلى» as the statements print it; an empty bound reads «البداية» / «اليوم». */
+const periodLabel = (from: ISODate | null, to: ISODate | null) =>
+  from || to ? `${from ? fmtDate(from) : 'البداية'} — ${to ? fmtDate(to) : 'اليوم'}` : 'كل الفترات'
 
 type View = 'building' | 'unit'
 const VIEWS: { value: View; label: string; screen: string }[] = [
@@ -372,6 +377,9 @@ function BuildingStatement() {
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  // «من / إلى تاريخ»: contracts, reservations and collections of the picked period (empty = all).
+  const [from, setFrom] = useState<ISODate | null>(null)
+  const [to, setTo] = useState<ISODate | null>(null)
 
   const [floor, setFloor] = useState<number | null>(null)
 
@@ -415,7 +423,7 @@ function BuildingStatement() {
     let alive = true
     setLoading(true)
     setLoadError(null)
-    fetchBuildingStatement(buildingId)
+    fetchBuildingStatement(buildingId, { from, to })
       .then((result) => {
         if (alive) setData(result)
       })
@@ -433,7 +441,7 @@ function BuildingStatement() {
     return () => {
       alive = false
     }
-  }, [buildingId, reloadKey, lostSession])
+  }, [buildingId, from, to, reloadKey, lostSession])
 
   // A new building starts a new figure, so a floor of the old one cannot stay selected.
   useEffect(() => setFloor(null), [buildingId])
@@ -541,9 +549,11 @@ function BuildingStatement() {
 
   return (
     <>
-      <GlassSurface padding="md" className="rise-in max-w-xl print:hidden" role="search" aria-label="اختيار العقار">
+      <ReportFilterBar active={!!(from || to)} onReset={() => (setFrom(null), setTo(null))}>
         <Combobox label="العقار" required placeholder="اختر العقار…" options={buildingOptions} value={buildingId} onChange={setBuildingId} clearable />
-      </GlassSurface>
+        <DatePicker label="من تاريخ" value={from} onChange={setFrom} max={to ?? undefined} today={REAL_TODAY} clearable />
+        <DatePicker label="إلى تاريخ" value={to} onChange={setTo} min={from ?? undefined} today={REAL_TODAY} clearable />
+      </ReportFilterBar>
 
       {loadError && (
         <div className="flex items-center gap-2 rounded-ctl border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
@@ -572,7 +582,7 @@ function BuildingStatement() {
             <Pair label="الكود" value={<span className="tabular-nums">{building.number ?? '—'}</span>} />
             <Pair label="الأدوار" value={<span className="tabular-nums">{building.floors_count}</span>} />
             <Pair label="الوحدات" value={<span className="tabular-nums">{building.units_count}</span>} />
-            <Pair label="حتى" value={<span className="tabular-nums">{fmtDate(REAL_TODAY)}</span>} />
+            <Pair label="الفترة" value={<span className="tabular-nums">{from || to ? periodLabel(from, to) : `حتى ${fmtDate(REAL_TODAY)}`}</span>} />
           </GlassSurface>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -664,6 +674,7 @@ function BuildingStatement() {
             details={[
               ['العقار', building.name],
               ['العنوان', [building.district, building.city].filter(Boolean).join('، ') || '—'],
+              ['الفترة', periodLabel(from, to)],
               ['إجمالي الوحدات', String(data.counts.total)],
               ['المباعة', String(data.counts.sold)],
               ['المستأجرة', String(data.counts.rented)],
@@ -751,6 +762,9 @@ function UnitStatement() {
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  // «من / إلى تاريخ»: contracts and reservations of the picked period (empty = all).
+  const [from, setFrom] = useState<ISODate | null>(null)
+  const [to, setTo] = useState<ISODate | null>(null)
 
   const lostSession = useCallback((notice: string) => {
     clearToken()
@@ -817,7 +831,7 @@ function UnitStatement() {
     let alive = true
     setLoading(true)
     setLoadError(null)
-    fetchUnitStatement(unitId)
+    fetchUnitStatement(unitId, { from, to })
       .then((result) => {
         if (alive) setData(result)
       })
@@ -835,7 +849,7 @@ function UnitStatement() {
     return () => {
       alive = false
     }
-  }, [unitId, reloadKey, lostSession])
+  }, [unitId, from, to, reloadKey, lostSession])
 
   const figureUnits = useMemo<FigureUnit[]>(
     () =>
@@ -914,9 +928,11 @@ function UnitStatement() {
 
   return (
     <>
-      <GlassSurface padding="md" className="rise-in max-w-xl print:hidden" role="search" aria-label="اختيار العقار">
+      <ReportFilterBar active={!!(from || to)} onReset={() => (setFrom(null), setTo(null))}>
         <Combobox label="العقار" required placeholder="اختر العقار…" options={buildingOptions} value={buildingId} onChange={setBuildingId} clearable />
-      </GlassSurface>
+        <DatePicker label="من تاريخ" value={from} onChange={setFrom} max={to ?? undefined} today={REAL_TODAY} clearable />
+        <DatePicker label="إلى تاريخ" value={to} onChange={setTo} min={from ?? undefined} today={REAL_TODAY} clearable />
+      </ReportFilterBar>
 
       {loadError && (
         <div className="flex items-center gap-2 rounded-ctl border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
@@ -964,6 +980,7 @@ function UnitStatement() {
             <Pair label="المساحة" value={<span className="tabular-nums">{unit.area} م²</span>} />
             <Pair label="الغرف / الحمامات" value={<span className="tabular-nums">{unit.rooms ?? '—'} / {unit.bathrooms ?? '—'}</span>} />
             <Pair label="الغرض" value={unit.purpose_label ?? '—'} />
+            <Pair label="الفترة" value={<span className="tabular-nums">{periodLabel(from, to)}</span>} />
             {unit.total_price !== null && unit.total_price > 0 && <Pair label="سعر البيع" value={<span className="tabular-nums">{egp(unit.total_price)}</span>} />}
           </GlassSurface>
 
@@ -972,7 +989,13 @@ function UnitStatement() {
           {!contract && data.current_reservation === null && (
             <Empty
               icon={<IconCheckCircle size={28} />}
-              text={figureStatus(unit) === 'غير قابلة للبيع' && unit.non_sellable_reason ? `الوحدة مغلقة: ${unit.non_sellable_reason}` : 'الوحدة متاحة — لا توجد عقود نشطة عليها'}
+              text={
+                from || to
+                  ? 'لا توجد عقود أو حجوزات على هذه الوحدة في الفترة المختارة'
+                  : figureStatus(unit) === 'غير قابلة للبيع' && unit.non_sellable_reason
+                    ? `الوحدة مغلقة: ${unit.non_sellable_reason}`
+                    : 'الوحدة متاحة — لا توجد عقود نشطة عليها'
+              }
             />
           )}
 
@@ -1075,6 +1098,7 @@ function UnitStatement() {
                 details={[
                   ['العقار', unit.building_name ?? '—'],
                   ['الوحدة', `${unit.type_label ?? ''} ${unit.name}`.trim()],
+                  ['الفترة', periodLabel(from, to)],
                   ['الحالة', figureStatus(unit)],
                   ['العميل', data.client?.name ?? '—'],
                   ['الهاتف', data.client?.phone || '—'],
